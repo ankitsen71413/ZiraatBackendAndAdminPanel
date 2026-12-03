@@ -20,5 +20,7 @@ namespace ECommerce.Module.Core.Areas.Core.ViewModels.Account
         [DataType(DataType.Password)]
         [Compare("NewPassword", ErrorMessage = "The password and confirmation password do not match.")]
         public string ConfirmPassword { get; set; }
+
+        public string Role { get; set; }
     }
 }

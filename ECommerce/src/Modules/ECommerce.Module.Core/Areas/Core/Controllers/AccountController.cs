@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using ECommerce.Infrastructure.Web;
 using ECommerce.Module.Core.Areas.Core.ViewModels.Account;
+using ECommerce.Module.Core.Extensions;
 using ECommerce.Module.Core.Models;
 using ECommerce.Module.Core.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -249,13 +250,26 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return BadRequest(new { error = "Phone number is required for OTP-based password reset." });
             }
 
-            // Find user by phone number
-            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == model.PhoneNumber);
-            if (user == null)
+            if (!RoleScopedAccountHelper.TryNormalizeRole(model.Role, out var targetRole, defaultRole: null))
+            {
+                return BadRequest(new { error = "Invalid account role." });
+            }
+
+            // Find user by phone number (scoped by role when provided)
+            var matchedUsers = await RoleScopedAccountHelper
+                .FilterByRole(_userManager.Users.Where(u => !u.IsDeleted && u.PhoneNumber == model.PhoneNumber), targetRole)
+                .Take(2)
+                .ToListAsync();
+            if (matchedUsers.Count == 0)
             {
                 // Don't reveal that the user does not exist
                 return BadRequest(new { success = true, message = "Unregistered phone number." });
             }
+            if (matchedUsers.Count > 1)
+            {
+                return BadRequest(new { error = "Multiple accounts exist for this phone number. Specify role." });
+            }
+            var user = matchedUsers[0];
 
             // Send OTP via OtpVerificationService
             var otpResult = await _otpVerificationService.SendOtpAsync(model.PhoneNumber);
@@ -304,12 +318,25 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return BadRequest(new { error = otpVerificationResult });
             }
 
-            // Find user by phone number
-            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == model.PhoneNumber);
-            if (user == null)
+            if (!RoleScopedAccountHelper.TryNormalizeRole(model.Role, out var targetRole, defaultRole: null))
+            {
+                return BadRequest(new { error = "Invalid account role." });
+            }
+
+            // Find user by phone number (scoped by role when provided)
+            var matchedUsers = await RoleScopedAccountHelper
+                .FilterByRole(_userManager.Users.Where(u => !u.IsDeleted && u.PhoneNumber == model.PhoneNumber), targetRole)
+                .Take(2)
+                .ToListAsync();
+            if (matchedUsers.Count == 0)
             {
                 return BadRequest(new { error = "User not found." });
             }
+            if (matchedUsers.Count > 1)
+            {
+                return BadRequest(new { error = "Multiple accounts exist for this phone number. Specify role." });
+            }
+            var user = matchedUsers[0];
 
             // Generate password reset token
             var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);

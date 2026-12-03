@@ -12,6 +12,8 @@ namespace ECommerce.Module.Core.Areas.Core.ViewModels.Account
         [Display(Name = "Phone Number")]
         public string PhoneNumber { get; set; }
 
+        public string Role { get; set; }
+
         public bool IsValid()
         {
             return !string.IsNullOrWhiteSpace(Email) || !string.IsNullOrWhiteSpace(PhoneNumber);

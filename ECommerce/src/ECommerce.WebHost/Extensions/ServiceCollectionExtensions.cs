@@ -43,7 +43,10 @@ namespace ECommerce.WebHost.Extensions
                     module.Assembly = Assembly.Load(new AssemblyName(module.Id));
                 }
 
-                GlobalConfiguration.Modules.Add(module);
+                if (!GlobalConfiguration.Modules.Any(x => x.Id == module.Id))
+                {
+                    GlobalConfiguration.Modules.Add(module);
+                }
             }
 
             return services;

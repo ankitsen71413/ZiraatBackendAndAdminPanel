@@ -13,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using ECommerce.Module.Core.Areas.Core.ViewModels.Account;
+using ECommerce.Module.Core.Extensions;
 using ECommerce.Module.Core.Models;
 
 namespace ECommerce.Module.Core.Areas.Core.Controllers;
@@ -42,8 +43,13 @@ public class AccountApiController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var users = await _userManager.Users
-            .Where(u => !u.IsDeleted && u.PhoneNumber == request.MobileNumber)
+        if (!RoleScopedAccountHelper.TryNormalizeRole(request.Role, out var targetRole, defaultRole: null))
+            return Unauthorized(new { Message = "Invalid credentials" });
+
+        var users = await RoleScopedAccountHelper
+            .FilterByRole(
+                _userManager.Users.Where(u => !u.IsDeleted && u.PhoneNumber == request.MobileNumber),
+                targetRole)
             .Take(2)
             .ToListAsync();
 

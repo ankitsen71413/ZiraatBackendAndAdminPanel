@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ECommerce.Module.Core.Areas.Core.ViewModels;
+using ECommerce.Module.Core.Extensions;
 using ECommerce.Module.Core.Models;
 using ECommerce.Module.Core.Services;
 
@@ -46,18 +48,32 @@ public class UserProfileController : ControllerBase
         {
             return BadRequest(new { Message = "Password is required and must match ConfirmPassword." });
         }
-        var phoneExists = await _userManager.Users.AnyAsync(u => u.PhoneNumber == model.Phone && u.IsDeleted != true);
+
+        if (!RoleScopedAccountHelper.TryNormalizeRole(model.Role, out var targetRole))
+        {
+            return BadRequest(new { Message = "Invalid account role." });
+        }
+
+        var scopedUsers = RoleScopedAccountHelper.FilterByRole(
+            _userManager.Users.Where(u => !u.IsDeleted),
+            targetRole);
+
+        var phoneExists = !string.IsNullOrWhiteSpace(model.Phone) &&
+            await scopedUsers.AnyAsync(u => u.PhoneNumber == model.Phone);
         if (phoneExists)
             return BadRequest(new { Message = "Duplicate phone number found." });
 
-        var emailExists = await _userManager.Users.AnyAsync(u => u.Email.ToLower() == model.Email.ToLower() && u.IsDeleted != true);
+        var normalizedEmail = model.Email?.Trim().ToLower();
+        var emailExists = !string.IsNullOrWhiteSpace(normalizedEmail) &&
+            await scopedUsers.AnyAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail);
         if (emailExists)
             return BadRequest(new { Message = "Email already exists." });
         try
         {
+            var scopedUserName = RoleScopedAccountHelper.BuildScopedUserName(targetRole, model.Email);
             var user = new User
             {
-                UserName = model.Email,
+                UserName = scopedUserName,
                 Email = model.Email,
                 FullName = model.Fullname,
                 PhoneNumber = model.Phone,
@@ -70,9 +86,14 @@ public class UserProfileController : ControllerBase
                 return BadRequest(new { Message = "Failed to create user", errors = identityResult.Errors });
             }
 
-            await _userManager.AddToRoleAsync(user, "customer");
+            var roleResult = await _userManager.AddToRoleAsync(user, targetRole);
+            if (!roleResult.Succeeded)
+            {
+                await _userManager.DeleteAsync(user);
+                return BadRequest(new { Message = "Failed to assign role", errors = roleResult.Errors });
+            }
 
-            var createdUser = await _userManager.FindByEmailAsync(model.Email);
+            var createdUser = await _userManager.FindByNameAsync(scopedUserName);
             if (createdUser == null)
             {
                 return StatusCode(500, new { Message = "Failed to retrieve created user." });
@@ -81,12 +102,13 @@ public class UserProfileController : ControllerBase
             var result = await _userProfileService.CreateAsync(model, createdUser.Id);
             if (!result.Success)
             {
+                await _userManager.DeleteAsync(createdUser);
                 return BadRequest(new { error = result.Error });
             }
 
-            _logger.LogInformation("New user created (Id: {UserId}) with email {Email} and profile saved.", createdUser.Id, createdUser.Email);
+            _logger.LogInformation("New {Role} user created (Id: {UserId}) with email {Email} and profile saved.", targetRole, createdUser.Id, createdUser.Email);
 
-            return Ok(new { success = true, userId = result.Value, email = createdUser.Email, StatusCode = StatusCodes.Status200OK });
+            return Ok(new { success = true, userId = result.Value, email = createdUser.Email, role = targetRole, StatusCode = StatusCodes.Status200OK });
         }
         catch (Exception ex)
         {
@@ -103,8 +125,18 @@ public class UserProfileController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var Exists = await _userManager.Users.AnyAsync(u => (u.PhoneNumber == model.Phone || u.Email.ToLower() == model.Email.ToLower()) && u.IsDeleted != true);
-        if (Exists)
+        if (!RoleScopedAccountHelper.TryNormalizeRole(model.Role, out var targetRole))
+            return BadRequest(new { Message = "Invalid account role." });
+
+        var scopedUsers = RoleScopedAccountHelper.FilterByRole(
+            _userManager.Users.Where(u => !u.IsDeleted),
+            targetRole);
+
+        var normalizedEmail = model.Email?.Trim().ToLower();
+        var exists = await scopedUsers.AnyAsync(u =>
+            (!string.IsNullOrWhiteSpace(model.Phone) && u.PhoneNumber == model.Phone) ||
+            (!string.IsNullOrWhiteSpace(normalizedEmail) && u.Email != null && u.Email.ToLower() == normalizedEmail));
+        if (exists)
             return BadRequest(new { Message = "Duplicate email or phone number found." });
 
 
@@ -163,10 +195,22 @@ public class UserProfileController : ControllerBase
 
 
 
+            var rolePrefix = RoleScopedAccountHelper.ExtractRolePrefix(user.UserName);
+            var scopedUsers = RoleScopedAccountHelper.FilterByRole(
+                _userManager.Users.Where(u => !u.IsDeleted && u.Id != user.Id),
+                rolePrefix);
+
+            if (!string.IsNullOrWhiteSpace(model.Phone) && await scopedUsers.AnyAsync(u => u.PhoneNumber == model.Phone))
+                return BadRequest(new { Message = "Duplicate phone number found." });
+
+            var normalizedEmail = model.Email?.Trim().ToLower();
+            if (!string.IsNullOrWhiteSpace(normalizedEmail) && await scopedUsers.AnyAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail))
+                return BadRequest(new { Message = "Email already in use." });
+
             // Update User entity fields
             user.FullName = model.Fullname;
             user.Email = model.Email;
-            user.UserName = model.Email;  // Keep username in sync with email
+            user.UserName = RoleScopedAccountHelper.BuildScopedUserName(rolePrefix, model.Email);
             user.PhoneNumber = model.Phone;
             user.LatestUpdatedOn = DateTimeOffset.Now;
 
@@ -175,9 +219,6 @@ public class UserProfileController : ControllerBase
             if (!updateResult.Succeeded)
             {
                 _logger.LogWarning("Failed to update user {UserId}: {Errors}", user.Id, string.Join(", ", updateResult.Errors.Select(e => e.Description)));
-                var emailExists = await _userManager.Users.AnyAsync(u => u.Email.ToLower() == model.Email.ToLower());
-                if (emailExists)
-                    return BadRequest(new { Message = "Email already in use." });
                 return BadRequest(new { Message = "Failed to update user" });
             }
 

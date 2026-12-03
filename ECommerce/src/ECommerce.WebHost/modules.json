@@ -155,7 +155,7 @@
     "version": "1.0.0"
   },
   {
-    "id": "ECommerce.Module.StorageCloudinary",
+    "id": "ECommerce.Module.StorageLocal",
     "isBundledWithHost": true,
     "version": "1.0.0"
   },
