@@ -6,9 +6,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ECommerce.Infrastructure.Data;
 using ECommerce.Infrastructure.Web.SmartTable;
+using ECommerce.Module.Core.Events;
+using ECommerce.Module.Core.Extensions;
 using ECommerce.Module.Core.Models;
 using ECommerce.Module.Vendors.Areas.Vendors.ViewModels;
 using ECommerce.Module.Vendors.Services;
+using MediatR;
 
 namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
 {
@@ -21,25 +24,234 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
         private readonly IVendorService _vendorService;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<Role> _roleRepository;
-
+        private readonly IWorkContext _workContext;
+        private readonly IMediator _mediator;
 
         public VendorApiController(
             IRepository<Vendor> vendorRepository,
             IVendorService vendorService,
             IRepository<User> userRepository,
-            IRepository<Role> roleRepository)
+            IRepository<Role> roleRepository,
+            IWorkContext workContext,
+            IMediator mediator)
         {
             _vendorRepository = vendorRepository;
             _vendorService = vendorService;
             _userRepository = userRepository;
             _roleRepository = roleRepository;
+            _workContext = workContext;
+            _mediator = mediator;
+        }
+
+        private async Task AutoEnableExpiredVendorsAsync(long? vendorId = null)
+        {
+            var now = DateTimeOffset.Now;
+            var query = _vendorRepository.Query()
+                .Where(x => !x.IsDeleted && x.Status == "Disabled" && x.DisabledUntil.HasValue && x.DisabledUntil.Value <= now);
+
+            if (vendorId.HasValue)
+            {
+                query = query.Where(x => x.Id == vendorId.Value);
+            }
+
+            var expired = await query.ToListAsync();
+            if (expired.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var v in expired)
+            {
+                v.Status = "Active";
+                v.IsActive = true;
+                v.DisabledUntil = null;
+                v.LatestUpdatedOn = now;
+            }
+
+            await _vendorRepository.SaveChangesAsync();
+        }
+
+        [HttpGet("verification-status")]
+        [Authorize]
+        public async Task<IActionResult> GetVerificationStatus()
+        {
+            var currentUser = await _workContext.GetCurrentUser();
+            if (currentUser?.VendorId == null)
+            {
+                return Ok(new { vendorId = (long?)null, status = "Inactive", rejectionReason = (string)null });
+            }
+
+            await AutoEnableExpiredVendorsAsync(currentUser.VendorId.Value);
+
+            var vendor = await _vendorRepository.Query()
+                .Where(x => x.Id == currentUser.VendorId.Value && !x.IsDeleted)
+                .Select(x => new { x.Id, x.Status, x.IsActive, x.RejectionReason, x.DisabledUntil })
+                .FirstOrDefaultAsync();
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            var status = string.IsNullOrWhiteSpace(vendor.Status)
+                ? (vendor.IsActive ? "Active" : "Inactive")
+                : vendor.Status;
+
+            return Ok(new { vendorId = vendor.Id, status, rejectionReason = vendor.RejectionReason, disabledUntil = vendor.DisabledUntil });
+        }
+
+        [HttpPost("submit-verification")]
+        [Authorize]
+        public async Task<IActionResult> SubmitForVerification()
+        {
+            var currentUser = await _workContext.GetCurrentUser();
+            if (currentUser?.VendorId == null)
+            {
+                return BadRequest(new { error = "Vendor account not found for current user." });
+            }
+
+            var vendor = await _vendorRepository.Query()
+                .FirstOrDefaultAsync(x => x.Id == currentUser.VendorId.Value && !x.IsDeleted);
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            if (string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            {
+                return Ok(new { vendorId = vendor.Id, status = vendor.Status, rejectionReason = (string)null });
+            }
+
+            vendor.Status = "UnderVerification";
+            vendor.RejectionReason = null;
+            vendor.LatestUpdatedOn = DateTimeOffset.Now;
+            await _vendorService.Update(vendor);
+
+            return Ok(new { vendorId = vendor.Id, status = vendor.Status, rejectionReason = (string)null });
+        }
+
+        [HttpPost("{id}/approve")]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> Approve(long id)
+        {
+            var vendor = await _vendorRepository.Query()
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            vendor.Status = "Active";
+            vendor.IsActive = true;
+            vendor.RejectionReason = null;
+            vendor.LatestUpdatedOn = DateTimeOffset.Now;
+            await _vendorService.Update(vendor);
+
+            await _mediator.Publish(new VendorVerificationUpdated(vendor, true, null));
+
+            return Ok(new { vendorId = vendor.Id, status = vendor.Status, isActive = vendor.IsActive });
+        }
+
+        [HttpPost("{id}/reject")]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> Reject(long id, [FromBody] RejectVendorRequest model)
+        {
+            if (model == null || string.IsNullOrWhiteSpace(model.Reason))
+            {
+                return BadRequest(new { error = "Rejection reason is required." });
+            }
+
+            var vendor = await _vendorRepository.Query()
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            vendor.Status = "Rejected";
+            vendor.IsActive = false;
+            vendor.RejectionReason = model.Reason.Trim();
+            vendor.LatestUpdatedOn = DateTimeOffset.Now;
+            await _vendorService.Update(vendor);
+
+            await _mediator.Publish(new VendorVerificationUpdated(vendor, false, vendor.RejectionReason));
+
+            return Ok(new
+            {
+                vendorId = vendor.Id,
+                status = vendor.Status,
+                isActive = vendor.IsActive,
+                rejectionReason = vendor.RejectionReason
+            });
+        }
+
+        [HttpPost("{id}/disable")]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> Disable(long id, [FromBody] DisableVendorRequest model)
+        {
+            var vendor = await _vendorRepository.Query()
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            var now = DateTimeOffset.Now;
+            vendor.Status = "Disabled";
+            vendor.IsActive = false;
+            vendor.DisabledUntil = model?.Days != null && model.Days.Value > 0
+                ? now.AddDays(model.Days.Value)
+                : null;
+            vendor.LatestUpdatedOn = now;
+            await _vendorService.Update(vendor);
+
+            return Ok(new
+            {
+                vendorId = vendor.Id,
+                status = vendor.Status,
+                isActive = vendor.IsActive,
+                disabledUntil = vendor.DisabledUntil
+            });
+        }
+
+        [HttpPost("{id}/enable")]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> Enable(long id)
+        {
+            var vendor = await _vendorRepository.Query()
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (vendor == null)
+            {
+                return NotFound(new { error = "Vendor not found." });
+            }
+
+            vendor.Status = "Active";
+            vendor.IsActive = true;
+            vendor.DisabledUntil = null;
+            vendor.RejectionReason = null;
+            vendor.LatestUpdatedOn = DateTimeOffset.Now;
+            await _vendorService.Update(vendor);
+
+            return Ok(new
+            {
+                vendorId = vendor.Id,
+                status = vendor.Status,
+                isActive = vendor.IsActive
+            });
         }
 
         [HttpPost("grid")]
-        public ActionResult List([FromBody] SmartTableParam param)
+        public async Task<ActionResult> List([FromBody] SmartTableParam param)
         {
+            await AutoEnableExpiredVendorsAsync();
+
             var query = _vendorRepository.Query()
-                .Where(x => !x.IsDeleted);
+                .Where(x => !x.IsDeleted && x.Status != "Inactive" && x.Status != "NotSubmitted");
 
             if (param.Search.PredicateObject != null)
             {
@@ -72,9 +284,19 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 x => new
                 {
                     Id = x.Id,
+                    UserId = x.Users
+                        .Where(u => !u.IsDeleted)
+                        .Select(u => (long?)u.Id)
+                        .FirstOrDefault(),
                     Name = x.Name,
                     Email = x.Email,
+                    PhoneNumber = x.Users
+                        .Where(u => !u.IsDeleted && !string.IsNullOrEmpty(u.PhoneNumber))
+                        .Select(u => u.PhoneNumber)
+                        .FirstOrDefault(),
                     IsActive = x.IsActive,
+                    Status = string.IsNullOrEmpty(x.Status) ? (x.IsActive ? "Active" : "Disabled") : x.Status,
+                    DisabledUntil = x.DisabledUntil,
                     Slug = x.Slug,
                     CreatedOn = x.CreatedOn
                 });
@@ -203,7 +425,45 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             }
 
             await _vendorService.Delete(vendor);
+
+            var linkedUsers = await _userRepository.Query()
+                .Where(u => u.VendorId == vendor.Id && !u.IsDeleted)
+                .ToListAsync();
+
+            foreach (var user in linkedUsers)
+            {
+                var deletedSuffix = $"_deleted_{user.Id}";
+                user.IsDeleted = true;
+                user.LockoutEnabled = true;
+                user.LockoutEnd = DateTimeOffset.Now.AddYears(200);
+                user.LatestUpdatedOn = DateTimeOffset.Now;
+
+                if (!string.IsNullOrEmpty(user.UserName) && !user.UserName.EndsWith(deletedSuffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    user.UserName += deletedSuffix;
+                }
+                if (!string.IsNullOrEmpty(user.NormalizedUserName) && !user.NormalizedUserName.EndsWith(deletedSuffix.ToUpperInvariant(), StringComparison.Ordinal))
+                {
+                    user.NormalizedUserName += deletedSuffix.ToUpperInvariant();
+                }
+            }
+
+            if (linkedUsers.Count > 0)
+            {
+                await _userRepository.SaveChangesAsync();
+            }
+
             return NoContent();
         }
+    }
+
+    public class RejectVendorRequest
+    {
+        public string Reason { get; set; }
+    }
+
+    public class DisableVendorRequest
+    {
+        public int? Days { get; set; }
     }
 }

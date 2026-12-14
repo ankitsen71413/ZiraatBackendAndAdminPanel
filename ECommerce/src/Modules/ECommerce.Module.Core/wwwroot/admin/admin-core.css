@@ -1172,7 +1172,7 @@ table.table > tfoot > tr:last-child > td:last-child {
 table.table > thead > tr > th,
 table.table > tbody > tr > td,
 table.table > tfoot > tr > td {
-    padding: 14px 16px;
+    padding: 10px 12px;
     vertical-align: middle;
     border-color: rgba(33, 79, 60, 0.08);
 }

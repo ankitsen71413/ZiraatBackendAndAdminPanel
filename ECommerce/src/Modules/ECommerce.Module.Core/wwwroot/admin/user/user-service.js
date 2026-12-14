@@ -8,6 +8,8 @@
         var service = {
             getUsers: getUsers,
             getUser: getUser,
+            getUserDetails: getUserDetails,
+            updateUserDetails: updateUserDetails,
             quickSearchUsers: quickSearchUsers,
             createUser: createUser,
             editUser: editUser,
@@ -24,6 +26,14 @@
 
         function getUser(id) {
             return $http.get('api/users/' + id);
+        }
+
+        function getUserDetails(id) {
+            return $http.get('api/users/' + id + '/details');
+        }
+
+        function updateUserDetails(id, payload) {
+            return $http.put('api/users/' + id + '/details', payload);
         }
 
         function quickSearchUsers(name) {

@@ -96,7 +96,8 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                     Name = model.ShopName,
                     Email = model.Email,
                     Slug = vendorSlug,
-                    IsActive = true
+                    IsActive = false,
+                    Status = "Inactive"
                 };
 
                 _vendorRepository.Add(vendor);

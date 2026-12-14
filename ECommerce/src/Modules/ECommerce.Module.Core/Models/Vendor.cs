@@ -30,6 +30,13 @@ namespace ECommerce.Module.Core.Models
 
         public bool IsActive { get; set; }
 
+        [StringLength(32)]
+        public string Status { get; set; } = "Inactive";
+
+        public string RejectionReason { get; set; }
+
+        public DateTimeOffset? DisabledUntil { get; set; }
+
         public bool IsDeleted { get; set; }
 
         public IList<User> Users { get; set; } = new List<User>();

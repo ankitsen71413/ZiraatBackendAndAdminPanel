@@ -191,10 +191,16 @@ namespace ECommerce.Module.Orders.Areas.Orders.Controllers
                 return new Dictionary<long, OrderVendorVm>();
             }
 
-            // Historical orders still identify soft-deleted vendors. Never expose vendor user records.
+            // Historical orders still identify soft-deleted or disabled vendors. Never expose vendor user records.
             var vendors = await _vendorRepository.Query().AsNoTracking()
                 .Where(x => vendorIds.Contains(x.Id))
-                .Select(x => new OrderVendorVm { VendorId = x.Id, VendorName = x.Name })
+                .Select(x => new OrderVendorVm
+                {
+                    VendorId = x.Id,
+                    VendorName = x.Name,
+                    Status = (x.IsDeleted || !x.IsActive || x.Status == "Disabled") ? "Disabled" : x.Status,
+                    IsDisabled = x.IsDeleted || !x.IsActive || x.Status != "Active"
+                })
                 .ToDictionaryAsync(x => x.VendorId);
             var businesses = await _businessInformationRepository.Query().AsNoTracking()
                 .Where(x => vendorIds.Contains(x.VendorId))

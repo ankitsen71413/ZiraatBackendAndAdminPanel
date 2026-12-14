@@ -6,7 +6,8 @@
       "wwwroot/admin/vendors/vendor-service.js",
       "wwwroot/admin/vendors/vendor-list.js",
       "wwwroot/admin/vendors/vendor-credit-dashboard.js",
-      "wwwroot/admin/vendors/vendor-form.js"
+      "wwwroot/admin/vendors/vendor-form.js",
+      "wwwroot/admin/messages/message-list.js"
     ],
     "minify": {
       "enabled": true,

@@ -9,120 +9,462 @@
     </div>
 </div>
 
-<table class="table table-striped" st-pipe="vm.getProducts" st-table="vm.products">
-    <thead>
-        <tr>
-            <th st-sort="Name" class="sortable">{{::vm.translate.get('Name')}}</th>
-            <th class="text-center">{{::vm.translate.get('Has Options')}}</th>
-            <th class="text-center">{{::vm.translate.get('Is Visible Individually')}}</th>
-            <th class="text-center">{{::vm.translate.get('Is Featured')}}</th>
-            <th class="text-center">{{::vm.translate.get('Is Allowed To Order')}}</th>
-            <th class="text-center">{{::vm.translate.get('Is Called For Pricing')}}</th>
-            <th class="text-right">{{::vm.translate.get('Stock Quantity')}}</th>
-            <th st-sort="IsPublished" class="text-center sortable">{{::vm.translate.get('Is Published')}}</th>
-            <th st-sort="CreatedOn" class="text-center sortable">{{::vm.translate.get('Created On')}}</th>
-            <th class="text-center">{{::vm.translate.get('Actions')}}</th>
-        </tr>
-        <tr>
-            <th>
-                <div class="form-group">
-                    <input class="form-control" st-search="Name" />
-                </div>
-            </th>
-            <th>
-                <div class="form-group">
-                    <select class="form-control" st-search="HasOptions">
-                        <option value="">{{::vm.translate.get('All')}}</option>
-                        <option value="true">{{::vm.translate.get('Yes')}}</option>
-                        <option value="false">{{::vm.translate.get('No')}}</option>
-                    </select>
-                </div>
-            </th>
-            <th>
-                <div class="form-group">
-                    <select class="form-control" st-search="IsVisibleIndividually">
-                        <option value="">{{::vm.translate.get('All')}}</option>
-                        <option value="true">{{::vm.translate.get('Yes')}}</option>
-                        <option value="false">{{::vm.translate.get('No')}}</option>
-                    </select>
-                </div>
-            </th>
-            <th></th>
-            <th></th>
-            <th></th>
-            <th></th>
-            <th>
-                <div class="form-group">
-                    <select class="form-control" st-search="IsPublished">
-                        <option value="">{{::vm.translate.get('All')}}</option>
-                        <option value="true">{{::vm.translate.get('Yes')}}</option>
-                        <option value="false">{{::vm.translate.get('No')}}</option>
-                    </select>
-                </div>
-            </th>
-            <th><st-date-range predicate="CreatedOn" before="query.before" after="query.after"></st-date-range></th>
-            <th></th>
-        </tr>
-        <tr>
-            <th ng-show="!vm.isLoading" colspan="10">{{vm.tableStateRef.pagination.totalItemCount | number:0}} {{::vm.translate.get('records found')}}</th>
-        </tr>
-    </thead>
-    <tbody ng-show="!vm.isLoading">
-        <tr ng-repeat="product in vm.products">
-            <td>{{product.name}}</td>
-            <td class="text-center"><i ng-attr-class="{{product.hasOptions && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-center"><i ng-attr-class="{{product.isVisibleIndividually && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-center"><i ng-attr-class="{{product.isFeatured && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-center"><i ng-attr-class="{{product.isAllowToOrder && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-center"><i ng-attr-class="{{product.isCallForPricing && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-right">{{product.stockQuantity}}</td>
-            <td class="text-center"><i ng-attr-class="{{product.isPublished && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
-            <td class="text-center">{{product.createdOn | date:'medium'}}</td>
-            <td class="text-center">
-                <div class="dropdown" style="display:inline-block">
-                    <button class="btn btn-default btn-xs dropdown-toggle" type="button" title="{{::vm.translate.get('Actions')}}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                        <i class="fa fa-cog"></i> <span class="caret"></span>
+<style>
+    .products-filter-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 16px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .products-filter-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        align-items: end;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .products-filter-item {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .products-filter-item label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+        margin: 0 0 6px;
+        line-height: 1.3;
+    }
+
+    .products-filter-item .form-control {
+        width: 100%;
+        height: 36px;
+        box-sizing: border-box;
+    }
+
+    .products-filter-date {
+        grid-column: span 2;
+        min-width: 0;
+    }
+
+    .products-filter-date .date-filter {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        column-gap: 12px !important;
+        row-gap: 6px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .products-filter-date .date-filter > label {
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        color: #334155 !important;
+        margin: 0 !important;
+        line-height: 1.3 !important;
+    }
+
+    .products-filter-date .date-filter > label:first-of-type {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .products-filter-date .date-filter > .input-group:first-of-type {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .products-filter-date .date-filter > label:last-of-type {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .products-filter-date .date-filter > .input-group:last-of-type {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .products-filter-date .date-filter .input-group {
+        display: flex !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    .products-filter-date .date-filter .input-group > .form-control {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        width: 1% !important;
+        height: 36px !important;
+    }
+
+    .products-filter-date .date-filter .input-group > .input-group-btn {
+        width: auto !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+    }
+
+    .products-filter-date .date-filter .input-group > .input-group-btn > .btn {
+        height: 36px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    @media (max-width: 767px) {
+        .products-filter-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .products-filter-date {
+            grid-column: span 1;
+        }
+
+        .products-filter-date .date-filter {
+            grid-template-columns: 1fr !important;
+        }
+
+        .products-filter-date .date-filter > label:first-of-type,
+        .products-filter-date .date-filter > .input-group:first-of-type,
+        .products-filter-date .date-filter > label:last-of-type,
+        .products-filter-date .date-filter > .input-group:last-of-type {
+            grid-column: 1;
+            grid-row: auto;
+        }
+    }
+
+    .products-table > thead > tr > th,
+    .products-table > tbody > tr > td {
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12)) !important;
+        vertical-align: middle !important;
+    }
+
+    .products-table > thead > tr:first-child > th {
+        border-left: none !important;
+        border-right: none !important;
+    }
+
+    .products-expand-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 5px;
+        height: 28px !important;
+        margin-right: 6px;
+        padding: 0 10px !important;
+        font-size: 12px !important;
+        line-height: 1 !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        vertical-align: middle !important;
+        height: 10px;
+        min-height: 32px;
+    }
+
+    .products-variant-row > td {
+        background-color: #f6faf7 !important;
+        padding: 10px 16px 10px 36px !important;
+    }
+
+    .products-variant-table {
+        margin-bottom: 0 !important;
+        background: #ffffff;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .products-action-menu {
+        min-width: 156px !important;
+        padding: 6px !important;
+        border-radius: 10px !important;
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14)) !important;
+        box-shadow: 0 10px 28px rgba(18, 50, 40, 0.14) !important;
+        text-align: left !important;
+    }
+
+    .products-action-menu > li > a {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        padding: 7px 10px !important;
+        border-radius: 6px !important;
+        font-size: 13px !important;
+        font-weight: 500 !important;
+        line-height: 1.3 !important;
+    }
+
+    .products-action-menu > li > a:hover {
+        background: #f3f7f4 !important;
+    }
+
+    .products-action-menu > li.divider {
+        margin: 4px 0 !important;
+        height: 1px !important;
+        background-color: rgba(33, 79, 60, 0.1) !important;
+    }
+
+    .products-pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--admin-surface-strong, #ffffff);
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px);
+    }
+
+    .products-pagination-info {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--admin-text-soft, #557467);
+    }
+
+    .products-page-size-select {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        background-color: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+        border: 1px solid rgba(17, 130, 78, 0.22);
+        border-radius: 999px;
+        padding: 4px 26px 4px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%230a6a3e' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+    }
+
+    .products-pagination-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .products-page-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 6px;
+        border-radius: 50%;
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        background: var(--admin-surface-strong, #ffffff);
+        color: var(--admin-text, #163127);
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .products-page-btn:hover:not(:disabled):not(.active) {
+        background: var(--admin-primary-soft, #dff4e7);
+        border-color: rgba(17, 130, 78, 0.28);
+        color: var(--admin-primary-strong, #0a6a3e);
+    }
+
+    .products-page-btn.active {
+        background: var(--admin-primary, #11824e);
+        border-color: var(--admin-primary, #11824e);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    .products-page-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background: #f4f8f5;
+    }
+
+    .products-page-ellipsis {
+        min-width: 24px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--admin-text-soft, #557467);
+        font-size: 13px;
+        user-select: none;
+    }
+</style>
+
+<div st-pipe="vm.getProducts" st-table="vm.products">
+    <div class="products-filter-card">
+        <div class="products-filter-grid">
+            <div class="products-filter-item">
+                <label>{{::vm.translate.get('Name')}}</label>
+                <input class="form-control" st-search="Name" placeholder="{{::vm.translate.get('Name')}}" />
+            </div>
+            <div class="products-filter-item">
+                <label>{{::vm.translate.get('Is Published')}}</label>
+                <select class="form-control" st-search="IsPublished">
+                    <option value="">{{::vm.translate.get('All')}}</option>
+                    <option value="true">{{::vm.translate.get('Yes')}}</option>
+                    <option value="false">{{::vm.translate.get('No')}}</option>
+                </select>
+            </div>
+            <div class="products-filter-date">
+                <st-date-range predicate="CreatedOn" before="query.before" after="query.after"></st-date-range>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-striped products-table">
+        <thead>
+            <tr>
+                <th ng-show="!vm.isLoading" colspan="8">{{vm.tableStateRef.pagination.totalItemCount | number:0}} {{::vm.translate.get('records found')}}</th>
+            </tr>
+            <tr>
+                <th st-sort="Name" class="sortable">{{::vm.translate.get('Name')}}</th>
+                <th class="text-center">{{::vm.translate.get('Is Featured')}}</th>
+                <th class="text-center">{{::vm.translate.get('Is Allowed To Order')}}</th>
+                <th class="text-center">{{::vm.translate.get('Is Called For Pricing')}}</th>
+                <th class="text-right">{{::vm.translate.get('Stock Quantity')}}</th>
+                <th st-sort="IsPublished" class="sortable text-center">{{::vm.translate.get('Is Published')}}</th>
+                <th st-sort="CreatedOn" class="sortable text-center">{{::vm.translate.get('Created On')}}</th>
+                <th class="text-center">{{::vm.translate.get('Actions')}}</th>
+            </tr>
+        </thead>
+        <tbody ng-show="!vm.isLoading">
+            <tr ng-repeat-start="product in vm.products">
+                <td>{{product.name}}</td>
+                <td class="text-center"><i ng-attr-class="{{product.isFeatured && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
+                <td class="text-center"><i ng-attr-class="{{product.isAllowToOrder && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
+                <td class="text-center"><i ng-attr-class="{{product.isCallForPricing && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
+                <td class="text-right">{{product.stockQuantity}}</td>
+                <td class="text-center"><i ng-attr-class="{{product.isPublished && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
+                <td class="text-center">{{product.createdOn | date:'medium'}}</td>
+                <td class="text-center" style="white-space: nowrap;">
+                    <button ng-if="product.hasOptions"
+                            type="button"
+                            class="btn products-expand-btn"
+                            ng-class="product.showVariants ? 'btn-primary' : 'btn-default'"
+                            ng-click="vm.toggleVariants(product)">
+                        <i class="fa" ng-class="product.showVariants ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                        <span>{{product.showVariants ? 'Collapse' : 'Expand'}}</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-right">
-                        <li>
-                            <a ng-if="product.isPublished" href ng-click="vm.changeStatus(product)">
-                                <span class="glyphicon glyphicon-pause"></span> {{::vm.translate.get('Un Publish')}}
-                            </a>
-                            <a ng-if="!product.isPublished" href ng-click="vm.changeStatus(product)">
-                                <span class="glyphicon glyphicon-play"></span> {{::vm.translate.get('Publish')}}
-                            </a>
-                        </li>
-                        <li role="separator" class="divider"></li>
-                        <li>
-                            <a ui-sref="product-edit({id: product.id})">
-                                <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit')}}
-                            </a>
-                        </li>
-                        <li ng-if="vm.enableCultures.length > 0" role="separator" class="divider"></li>
-                        <li ng-repeat="culture in vm.enableCultures">
-                            <a ui-sref="product-translation({id: product.id, culture: culture})">
-                                <span class="flag flag-{{culture.substr(culture.length - 2).toLowerCase()}}"></span> {{culture}}
-                            </a>
-                        </li>
-                        <li role="separator" class="divider"></li>
-                        <li>
-                            <a href ng-click="vm.deleteProduct(product)" style="color:#c0392b">
-                                <span class="glyphicon glyphicon-remove"></span> {{::vm.translate.get('Delete')}}
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </td>
-        </tr>
-    </tbody>
-    <tbody ng-show="vm.isLoading">
-        <tr>
-            <td colspan="10" class="text-center">Loading ... </td>
-        </tr>
-    </tbody>
-    <tfoot>
-        <tr>
-            <td class="text-center" st-pagination="" st-items-by-page="50" st-displayed-pages="10" colspan="10"></td>
-        </tr>
-    </tfoot>
-</table>
+                    <div class="dropdown" style="display:inline-block; vertical-align: middle;">
+                        <button class="btn btn-default btn-xs dropdown-toggle" type="button" title="{{::vm.translate.get('Actions')}}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-cog"></i> <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-right products-action-menu">
+                            <li>
+                                <a ng-if="product.isPublished" href ng-click="vm.changeStatus(product)">
+                                    <span class="glyphicon glyphicon-pause"></span> {{::vm.translate.get('Un Publish')}}
+                                </a>
+                                <a ng-if="!product.isPublished" href ng-click="vm.changeStatus(product)">
+                                    <span class="glyphicon glyphicon-play"></span> {{::vm.translate.get('Publish')}}
+                                </a>
+                            </li>
+                            <li role="separator" class="divider"></li>
+                            <li>
+                                <a ui-sref="product-edit({id: product.id})">
+                                    <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit')}}
+                                </a>
+                            </li>
+                            <li ng-if="vm.enableCultures.length > 0" role="separator" class="divider"></li>
+                            <li ng-repeat="culture in vm.enableCultures">
+                                <a ui-sref="product-translation({id: product.id, culture: culture})">
+                                    <span class="flag flag-{{culture.substr(culture.length - 2).toLowerCase()}}"></span> {{culture}}
+                                </a>
+                            </li>
+                            <li role="separator" class="divider"></li>
+                            <li>
+                                <a href ng-click="vm.deleteProduct(product)" style="color:#c0392b">
+                                    <span class="glyphicon glyphicon-remove"></span> {{::vm.translate.get('Delete')}}
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+            <tr ng-repeat-end ng-if="product.showVariants" class="products-variant-row">
+                <td colspan="8">
+                    <div ng-if="product.loadingVariants" class="text-muted">Loading variants...</div>
+                    <div ng-if="!product.loadingVariants && (!product.variations || product.variations.length === 0)" class="text-muted">No variants found.</div>
+                    <table ng-if="!product.loadingVariants && product.variations.length > 0" class="table table-condensed table-bordered products-variant-table">
+                        <thead>
+                            <tr>
+                                <th>Variant Name</th>
+                                <th>SKU</th>
+                                <th>GTIN</th>
+                                <th class="text-right">Price</th>
+                                <th class="text-right">Old Price</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr ng-repeat="variant in product.variations">
+                                <td>↳ {{variant.name}}</td>
+                                <td>{{variant.sku || '—'}}</td>
+                                <td>{{variant.gtin || '—'}}</td>
+                                <td class="text-right">{{variant.price}}</td>
+                                <td class="text-right">{{variant.oldPrice || '—'}}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+        </tbody>
+        <tbody ng-show="vm.isLoading">
+            <tr>
+                <td colspan="8" class="text-center">Loading ... </td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="8" style="padding: 0; border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px); overflow: hidden;">
+                    <div class="products-pagination-bar">
+                        <div class="products-pagination-info">
+                            <span>Showing {{vm.getShowingStart()}} to {{vm.getShowingEnd()}} of {{vm.totalItems}} rows</span>
+                            <select class="products-page-size-select"
+                                    ng-model="vm.pageSize"
+                                    ng-options="size for size in vm.pageSizeOptions"
+                                    ng-change="vm.onPageSizeChange()">
+                            </select>
+                            <span>rows per page</span>
+                        </div>
+                        <div class="products-pagination-controls">
+                            <button type="button"
+                                    class="products-page-btn"
+                                    ng-disabled="vm.currentPage <= 1 || vm.isLoading"
+                                    ng-click="vm.goToPage(vm.currentPage - 1)"
+                                    aria-label="Previous page">&lsaquo;</button>
+                            <span ng-repeat="item in vm.paginationPages track by $index">
+                                <span class="products-page-ellipsis" ng-if="item === '...'">...</span>
+                                <button type="button"
+                                        class="products-page-btn"
+                                        ng-if="item !== '...'"
+                                        ng-class="{'active': item === vm.currentPage}"
+                                        ng-disabled="vm.isLoading"
+                                        ng-click="vm.goToPage(item)">{{item}}</button>
+                            </span>
+                            <button type="button"
+                                    class="products-page-btn"
+                                    ng-disabled="vm.currentPage >= vm.totalPages || vm.isLoading"
+                                    ng-click="vm.goToPage(vm.currentPage + 1)"
+                                    aria-label="Next page">&rsaquo;</button>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+</div>

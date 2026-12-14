@@ -210,7 +210,12 @@ namespace ECommerce.Module.Core.Services
         public async Task<List<VendorProduct>> GetActiveVendorAssignmentsForProduct(long productId)
         {
             return await _vendorProductRepository.Query()
-                .Where(x => x.ProductId == productId && x.IsActive && x.Vendor != null && !x.Vendor.IsDeleted)
+                .Where(x => x.ProductId == productId
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active")
                 .ToListAsync();
         }
 

@@ -23,6 +23,8 @@ namespace ECommerce.Module.Core.Models
         public string LicenseNumber { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? ExpiryDate { get; set; }
+        public int? LastExpiryReminderDays { get; set; }
+        public DateTime? LastExpiryReminderForDate { get; set; }
 
         public LicenseDocument LicenseDocument { get; set; }
         public ICollection<AdditionalDocument> AdditionalDocuments { get; set; } = new List<AdditionalDocument>();

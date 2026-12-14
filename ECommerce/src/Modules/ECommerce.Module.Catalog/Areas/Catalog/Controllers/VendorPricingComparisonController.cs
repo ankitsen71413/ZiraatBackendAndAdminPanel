@@ -168,7 +168,7 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
             try
             {
                 var vendor = await _vendorRepository.Query()
-                    .FirstOrDefaultAsync(x => x.Id == vendorId);
+                    .FirstOrDefaultAsync(x => x.Id == vendorId && !x.IsDeleted && x.IsActive && x.Status == "Active");
 
                 if (vendor == null)
                 {

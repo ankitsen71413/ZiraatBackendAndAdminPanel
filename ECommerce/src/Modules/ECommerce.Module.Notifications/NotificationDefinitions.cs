@@ -24,6 +24,12 @@ namespace ECommerce.Module.Notifications
             public const string CustomerCreditPaymentNearDue = "CustomerCreditPaymentNearDue";
 
             public const string ManualCustomerNotification = "ManualCustomerNotification";
+
+            public const string VendorAdminMessage = "VendorAdminMessage";
+
+            public const string VendorVerificationStatus = "VendorVerificationStatus";
+
+            public const string VendorLicenseExpiring = "VendorLicenseExpiring";
         }
 
         public static NotificationDefinition[] DefaultItems()
@@ -41,6 +47,9 @@ namespace ECommerce.Module.Notifications
                 new NotificationDefinition(Names.CustomerCreditPaymentOverdue),
                 new NotificationDefinition(Names.CustomerCreditPaymentNearDue),
                 new NotificationDefinition(Names.ManualCustomerNotification),
+                new NotificationDefinition(Names.VendorAdminMessage, forRoles: new[] { "vendor" }),
+                new NotificationDefinition(Names.VendorVerificationStatus, forRoles: new[] { "vendor" }),
+                new NotificationDefinition(Names.VendorLicenseExpiring, forRoles: new[] { "vendor" }),
             };
 
             return notifications;

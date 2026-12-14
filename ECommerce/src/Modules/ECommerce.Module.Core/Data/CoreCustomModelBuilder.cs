@@ -163,6 +163,29 @@ namespace ECommerce.Module.Core.Data
                 }
             });
 
+            modelBuilder.Entity<AdminMessage>(b =>
+            {
+                b.ToTable("Core_AdminMessage");
+                b.HasIndex(x => x.CreatedOn);
+            });
+
+            modelBuilder.Entity<VendorCoverageArea>(b =>
+            {
+                b.ToTable("Core_VendorCoverageArea");
+                b.HasKey(x => x.Id);
+                b.HasOne(x => x.Vendor)
+                    .WithMany()
+                    .HasForeignKey(x => x.VendorId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                b.HasIndex(x => new { x.VendorId, x.IsActive });
+                b.Property(x => x.OriginLatitude).HasPrecision(10, 7);
+                b.Property(x => x.OriginLongitude).HasPrecision(10, 7);
+                b.Property(x => x.OriginAddress).HasMaxLength(500).IsRequired();
+                b.Property(x => x.ProductDeliveryRadiusKm).HasPrecision(10, 2);
+                b.Property(x => x.ServiceCoverageRadiusKm).HasPrecision(10, 2);
+                b.Property(x => x.IsActive).HasDefaultValue(true);
+            });
+
             CoreSeedData.SeedData(modelBuilder);
         }
     }

@@ -57,8 +57,13 @@
                 })
                 .state('user-edit', {
                     url: '/user/edit/:id',
-                    templateUrl: '_content/ECommerce.Module.Core/admin/user/user-form.html',
-                    controller: 'UserFormCtrl as vm'
+                    templateUrl: '_content/ECommerce.Module.Core/admin/user/user-full-edit.html',
+                    controller: 'UserFullEditCtrl as vm'
+                })
+                .state('user-view', {
+                    url: '/user/view/:id',
+                    templateUrl: '_content/ECommerce.Module.Core/admin/user/user-view.html',
+                    controller: 'UserViewCtrl as vm'
                 })
                 .state('widget', {
                     url: '/widget',

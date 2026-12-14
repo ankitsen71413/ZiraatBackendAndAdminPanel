@@ -56,7 +56,7 @@
     <tbody ng-show="!vm.isLoading">
         <tr ng-repeat="user in vm.users">
             <td>{{user.email}}</td>
-            <td>{{user.fullName}}</td>
+            <td><a ui-sref="user-view({id: user.id})" class="vendor-name-link">{{user.fullName}}</a></td>
             <td>{{user.roles.join(', ')}}</td>
             <td>{{user.customerGroups.join(', ')}}</td>
             <td>{{user.createdOn | date:'medium' }}</td>
@@ -66,6 +66,11 @@
                         <i class="fa fa-cog"></i> <span class="caret"></span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-right">
+                        <li>
+                            <a ui-sref="user-view({id: user.id})">
+                                <span class="glyphicon glyphicon-eye-open"></span> {{::vm.translate.get('View')}}
+                            </a>
+                        </li>
                         <li>
                             <a ui-sref="user-edit({id: user.id})">
                                 <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit')}}

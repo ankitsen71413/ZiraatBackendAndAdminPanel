@@ -36,6 +36,7 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
         private readonly IRepository<VendorCustomerAssociation> _vendorCustomerAssociationRepository;
         private readonly IRepository<Vendor> _vendorRepository;
         private readonly IRepository<VendorProduct> _vendorProductRepository;
+        private readonly IRepository<VendorCoverageArea> _vendorCoverageRepository;
 
         public SearchController(
             IRepository<Product> productRepository,
@@ -50,6 +51,7 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
             IRepository<VendorCustomerAssociation> vendorCustomerAssociationRepository,
             IRepository<Vendor> vendorRepository,
             IRepository<VendorProduct> vendorProductRepository,
+            IRepository<VendorCoverageArea> vendorCoverageRepository,
             IConfiguration config
         )
         {
@@ -65,6 +67,7 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
             _vendorCustomerAssociationRepository = vendorCustomerAssociationRepository;
             _vendorRepository = vendorRepository;
             _vendorProductRepository = vendorProductRepository;
+            _vendorCoverageRepository = vendorCoverageRepository;
             _pageSize = config.GetValue<int>("Catalog.ProductPageSize");
         }
 
@@ -252,7 +255,10 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
             [FromQuery] int page = 1,
             [FromQuery] string sort = null,
             [FromQuery] int? minPrice = null,
-            [FromQuery] int? maxPrice = null
+            [FromQuery] int? maxPrice = null,
+            [FromQuery] double? lat = null,
+            [FromQuery] double? lon = null,
+            [FromQuery] bool availableAtLocation = false
         )
         {
             // 1. Get current user/customer ID (adapt as per your auth system)
@@ -262,30 +268,13 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
             if (string.IsNullOrEmpty(userIdStr) || !long.TryParse(userIdStr, out var customerId))
                 return Unauthorized(new { message = "User not authenticated" });
 
-            // 2. Find all vendor associations
+            // 2. Find all associated vendor IDs (prioritized at the top of results)
             var vendorIds = _vendorCustomerAssociationRepository
                 .Query()
                 .Where(x => x.CustomerId == customerId && x.IsActive && !x.IsDeleted)
                 .Select(x => x.VendorId)
                 .ToList();
-
-            if (vendorIds == null || !vendorIds.Any())
-                return Forbid("No vendor associations found for this customer.");
-
-            // 3. Fetch vendor details for the associated vendors
-            var vendorsById = _vendorRepository
-                .Query()
-                .Where(x => vendorIds.Contains(x.Id) && x.IsActive && !x.IsDeleted)
-                .Select(x => new VendorDetail
-                {
-                    Id = x.Id,
-                    Name = x.Name,
-                    Slug = x.Slug,
-                    Description = x.Description,
-                    Email = x.Email,
-                    IsActive = x.IsActive,
-                })
-                .ToDictionary(x => x.Id);
+            var associatedVendorIdSet = new HashSet<long>(vendorIds);
 
             // 4. Use the same search logic, but with a vendorId list
             var searchOption = new SearchOption
@@ -361,11 +350,52 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
                 .Where(x =>
                     x.IsActive
                     && (!x.ExpiryDate.HasValue || x.ExpiryDate.Value >= DateTime.UtcNow.Date)
-                    && vendorIds.Contains(x.VendorId)
                     && adminProductIds.Contains(x.ProductId)
                     && x.StockQuantity > 0
                 )
                 .ToList();
+
+            var activeVendorIds = vendorProducts.Select(x => x.VendorId).Distinct().ToList();
+            var vendorsById = _vendorRepository
+                .Query()
+                .Where(x => activeVendorIds.Contains(x.Id) && x.IsActive && !x.IsDeleted && x.Status == "Active")
+                .Select(x => new VendorDetail
+                {
+                    Id = x.Id,
+                    Name = x.Name,
+                    Slug = x.Slug,
+                    Description = x.Description,
+                    Email = x.Email,
+                    IsActive = x.IsActive,
+                })
+                .ToDictionary(x => x.Id);
+
+            vendorProducts = vendorProducts
+                .Where(x => vendorsById.ContainsKey(x.VendorId))
+                .ToList();
+
+            if (availableAtLocation && lat.HasValue && lon.HasValue)
+            {
+                var eligibleVendorIds = new HashSet<long>();
+                var coverageByVendor = _vendorCoverageRepository
+                    .Query()
+                    .AsNoTracking()
+                    .Where(c => activeVendorIds.Contains(c.VendorId) && c.IsActive)
+                    .ToList()
+                    .GroupBy(c => c.VendorId);
+
+                foreach (var group in coverageByVendor)
+                {
+                    if (CoverageDistanceHelper.IsEligibleForProductDelivery(group, lat.Value, lon.Value))
+                    {
+                        eligibleVendorIds.Add(group.Key);
+                    }
+                }
+
+                vendorProducts = vendorProducts
+                    .Where(x => eligibleVendorIds.Contains(x.VendorId))
+                    .ToList();
+            }
 
             if (searchOption.MinPrice.HasValue)
             {
@@ -407,6 +437,7 @@ namespace ECommerce.Module.Search.Areas.Search.Controllers
                     vendorProducts,
                     productsById
                 )
+                .OrderByDescending(vp => associatedVendorIdSet.Contains(vp.VendorId))
                 .Skip(offset)
                 .Take(_pageSize)
                 .ToList();

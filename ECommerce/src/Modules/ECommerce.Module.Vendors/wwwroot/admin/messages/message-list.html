@@ -1,0 +1,422 @@
+<div class="page-header">
+    <div class="row">
+        <div class="col-md-8">
+            <h2>{{::vm.translate.get('Messages')}}</h2>
+        </div>
+    </div>
+</div>
+
+<style>
+    .messages-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .messages-table > thead > tr > th,
+    .messages-table > tbody > tr > td {
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12)) !important;
+    }
+
+    .messages-table > thead > tr:first-child > th {
+        border-left: none !important;
+        border-right: none !important;
+    }
+
+    .messages-checkbox-col {
+        width: 44px;
+        text-align: center;
+        vertical-align: middle !important;
+    }
+
+    .messages-sno-col {
+        width: 72px;
+        white-space: nowrap;
+    }
+
+    .messages-sent-to-col {
+        width: 36%;
+        min-width: 220px;
+        word-break: break-word;
+    }
+
+    .messages-content-col {
+        width: 30%;
+        word-break: break-word;
+    }
+
+    .messages-content-clamp {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.45;
+        max-height: calc(1.45em * 3);
+        cursor: pointer;
+    }
+
+    .messages-inline-link {
+        color: #2563eb !important;
+        text-decoration: underline !important;
+        word-break: break-all;
+    }
+
+    .messages-inline-link:hover {
+        color: #1d4ed8 !important;
+    }
+
+    .messages-detail-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 50, 40, 0.45);
+        backdrop-filter: blur(2px);
+        z-index: 2050;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+
+    .messages-detail-dialog {
+        width: 100%;
+        max-width: 580px;
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14));
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(18, 50, 40, 0.22);
+        overflow: hidden;
+    }
+
+    .messages-detail-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+    }
+
+    .messages-detail-title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--admin-text, #163127);
+    }
+
+    .messages-detail-close {
+        background: transparent;
+        border: none;
+        font-size: 22px;
+        line-height: 1;
+        color: var(--admin-text-soft, #557467);
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 6px;
+    }
+
+    .messages-detail-close:hover {
+        background: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+    }
+
+    .messages-detail-body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .messages-detail-meta {
+        font-size: 13px;
+        color: var(--admin-text-soft, #557467);
+    }
+
+    .messages-detail-content {
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--admin-text, #163127);
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 320px;
+        overflow-y: auto;
+    }
+
+    .messages-detail-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        font-size: 12px;
+        color: var(--admin-text-soft, #557467);
+    }
+
+    .messages-detail-close-btn {
+        background: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+        border: 1px solid rgba(17, 130, 78, 0.22);
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .messages-status-col {
+        width: 120px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .messages-actions-col {
+        width: 100px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .messages-checkbox {
+        width: 16px;
+        height: 16px;
+        margin: 0 !important;
+        cursor: pointer;
+        accent-color: var(--admin-primary, #11824e);
+        vertical-align: middle;
+    }
+
+    tr.messages-row-selected > td {
+        background-color: rgba(17, 130, 78, 0.06) !important;
+    }
+
+    .messages-status-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+    }
+
+    .messages-pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--admin-surface-strong, #ffffff);
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px);
+    }
+
+    .messages-pagination-info {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--admin-text-soft, #557467);
+    }
+
+    .messages-page-size-select {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        background-color: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+        border: 1px solid rgba(17, 130, 78, 0.22);
+        border-radius: 999px;
+        padding: 4px 26px 4px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%230a6a3e' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+    }
+
+    .messages-page-size-select:focus {
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(17, 130, 78, 0.2);
+    }
+
+    .messages-pagination-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .messages-page-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 6px;
+        border-radius: 50%;
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        background: var(--admin-surface-strong, #ffffff);
+        color: var(--admin-text, #163127);
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .messages-page-btn:hover:not(:disabled):not(.active) {
+        background: var(--admin-primary-soft, #dff4e7);
+        border-color: rgba(17, 130, 78, 0.28);
+        color: var(--admin-primary-strong, #0a6a3e);
+    }
+
+    .messages-page-btn.active {
+        background: var(--admin-primary, #11824e);
+        border-color: var(--admin-primary, #11824e);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    .messages-page-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background: #f4f8f5;
+    }
+
+    .messages-page-ellipsis {
+        min-width: 24px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--admin-text-soft, #557467);
+        font-size: 13px;
+        user-select: none;
+    }
+</style>
+
+<table class="table table-striped messages-table">
+    <colgroup>
+        <col style="width: 46px;" />
+        <col style="width: 72px;" />
+        <col />
+        <col style="width: 32%;" />
+        <col style="width: 110px;" />
+        <col style="width: 96px;" />
+    </colgroup>
+    <thead>
+        <tr>
+            <th colspan="6">{{vm.totalItems | number:0}} {{::vm.translate.get('records found')}}</th>
+        </tr>
+        <tr>
+            <th class="messages-checkbox-col">
+                <input type="checkbox"
+                       class="messages-checkbox"
+                       ng-model="vm.selectAll"
+                       ng-change="vm.toggleSelectAll()"
+                       aria-label="Select all messages on this page" />
+            </th>
+            <th class="messages-sno-col">{{::vm.translate.get('S.No.')}}</th>
+            <th class="messages-sent-to-col">{{::vm.translate.get('Sent To')}}</th>
+            <th class="messages-content-col">{{::vm.translate.get('Content')}}</th>
+            <th class="messages-status-col">{{::vm.translate.get('Status')}}</th>
+            <th class="messages-actions-col">{{::vm.translate.get('Actions')}}</th>
+        </tr>
+    </thead>
+    <tbody ng-show="!vm.isLoading && vm.messages.length > 0">
+        <tr ng-repeat="message in vm.messages" ng-class="{'messages-row-selected': message.selected}">
+            <td class="messages-checkbox-col">
+                <input type="checkbox"
+                       class="messages-checkbox"
+                       ng-model="message.selected"
+                       ng-change="vm.onRowSelectChange()"
+                       aria-label="Select message" />
+            </td>
+            <td class="messages-sno-col">{{vm.getShowingStart() + $index}}</td>
+            <td class="messages-sent-to-col">{{message.sentTo || '-'}}</td>
+            <td class="messages-content-col" ng-click="vm.openMessageModal(message)">
+                <div class="messages-content-clamp" ng-bind-html="message.contentHtml"></div>
+            </td>
+            <td class="messages-status-col">
+                <span class="messages-status-badge">{{message.status || 'Sent'}}</span>
+            </td>
+            <td class="messages-actions-col">
+                <div class="dropdown" style="display:inline-block">
+                    <button class="btn btn-default btn-xs dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <i class="fa fa-cog"></i> <span class="caret"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-right">
+                        <li>
+                            <a href ng-click="$event.preventDefault(); vm.openMessageModal(message)">
+                                <span class="glyphicon glyphicon-eye-open"></span> {{::vm.translate.get('View')}}
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </td>
+        </tr>
+    </tbody>
+    <tbody ng-show="!vm.isLoading && vm.messages.length === 0">
+        <tr>
+            <td colspan="6" class="text-center" style="padding: 28px 16px; color: var(--admin-text-soft, #557467);">
+                No messages sent yet.
+            </td>
+        </tr>
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="6" style="padding: 0; border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px); overflow: hidden;">
+                <div class="messages-pagination-bar">
+                    <div class="messages-pagination-info">
+                        <span>Showing {{vm.getShowingStart()}} to {{vm.getShowingEnd()}} of {{vm.totalItems}} rows</span>
+                        <select class="messages-page-size-select"
+                                ng-model="vm.pageSize"
+                                ng-options="size for size in vm.pageSizeOptions"
+                                ng-change="vm.onPageSizeChange()">
+                        </select>
+                        <span>rows per page</span>
+                    </div>
+                    <div class="messages-pagination-controls">
+                        <button type="button"
+                                class="messages-page-btn"
+                                ng-disabled="vm.currentPage <= 1 || vm.isLoading"
+                                ng-click="vm.goToPage(vm.currentPage - 1)"
+                                aria-label="Previous page">&lsaquo;</button>
+                        <span ng-repeat="item in vm.paginationPages track by $index">
+                            <span class="messages-page-ellipsis" ng-if="item === '...'">...</span>
+                            <button type="button"
+                                    class="messages-page-btn"
+                                    ng-if="item !== '...'"
+                                    ng-class="{'active': item === vm.currentPage}"
+                                    ng-disabled="vm.isLoading"
+                                    ng-click="vm.goToPage(item)">{{item}}</button>
+                        </span>
+                        <button type="button"
+                                class="messages-page-btn"
+                                ng-disabled="vm.currentPage >= vm.totalPages || vm.isLoading"
+                                ng-click="vm.goToPage(vm.currentPage + 1)"
+                                aria-label="Next page">&rsaquo;</button>
+                    </div>
+                </div>
+            </td>
+        </tr>
+    </tfoot>
+</table>
+
+<div class="messages-detail-backdrop" ng-if="vm.activeMessage" ng-click="vm.closeMessageModal()">
+    <div class="messages-detail-dialog" ng-click="$event.stopPropagation()">
+        <div class="messages-detail-header">
+            <h3 class="messages-detail-title">{{vm.activeMessage.subject || 'Message'}}</h3>
+            <button type="button" class="messages-detail-close" ng-click="vm.closeMessageModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="messages-detail-body">
+            <div class="messages-detail-meta">
+                <strong>Sent To:</strong> {{vm.activeMessage.sentTo || '-'}}
+            </div>
+            <div class="messages-detail-content" ng-bind-html="vm.activeMessage.contentHtml"></div>
+        </div>
+        <div class="messages-detail-footer">
+            <span>{{vm.activeMessage.createdOn | date:'medium'}}</span>
+            <button type="button" class="messages-detail-close-btn" ng-click="vm.closeMessageModal()">Close</button>
+        </div>
+    </div>
+</div>

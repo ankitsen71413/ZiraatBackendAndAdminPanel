@@ -24,6 +24,11 @@
                 url: '/vendors/edit/:id',
                 templateUrl: '_content/ECommerce.Module.Vendors/admin/vendors/vendor-form.html',
                 controller: 'VendorFormCtrl as vm'
+            })
+            .state('messages', {
+                url: '/messages',
+                templateUrl: '_content/ECommerce.Module.Vendors/admin/messages/message-list.html',
+                controller: 'MessageListCtrl as vm'
             });
         }]);
 })();

@@ -53,6 +53,10 @@ namespace ECommerce.Module.Core
             serviceCollection.AddTransient<IVerificationRatingsService, VerificationRatingsService>();
             serviceCollection.AddTransient<ICustomerReviewService, CustomerReviewService>();
             serviceCollection.AddScoped<IAzureBlobService, AzureBlobService>();
+            serviceCollection.AddTransient<IVendorVerificationResetService, VendorVerificationResetService>();
+            serviceCollection.AddScoped<VendorProfileMutationFilter>();
+            serviceCollection.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options =>
+                options.Filters.AddService<VendorProfileMutationFilter>());
 
             // Orchard Profile Services
             serviceCollection.AddScoped<IOrchardProfileService, OrchardProfileService>();

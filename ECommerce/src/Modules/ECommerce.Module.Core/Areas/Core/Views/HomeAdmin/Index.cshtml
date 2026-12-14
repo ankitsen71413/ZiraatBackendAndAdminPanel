@@ -119,6 +119,7 @@ Config.GetValue<string>("Global.DefaultCultureUI");
     </script>
     <script simpl-append-version="true" src="~/_content/ECommerce.Module.Core/admin/admin-app-config.js"></script>
     <script simpl-append-version="true" src="~/_content/ECommerce.Module.Core/admin/common/common.js"></script>
+    <script simpl-append-version="true" src="~/_content/ECommerce.Module.Core/admin/common/send-message-modal.js"></script>
     <script simpl-append-version="true"
             src="~/_content/ECommerce.Module.Core/admin/common/admin-grid-actions.js?rev=20261008"></script>
     <script simpl-append-version="true"
@@ -223,6 +224,8 @@ Config.GetValue<string>("Global.DefaultCultureUI");
                                                         class="fa fa-map-marker" aria-hidden="true"></i><span>@Localizer["Contact Areas"]</span></a>
                                                         <a ui-sref="contact" ui-sref-active="is-active" data-admin-nav-link><i class="fa fa-envelope-o"
                                                                                                                                    aria-hidden="true"></i><span>@Localizer["Contacts"]</span></a>
+                                                        <a ui-sref="messages" ui-sref-active="is-active" data-admin-nav-link><i class="fa fa-paper-plane-o"
+                                                                                                                                   aria-hidden="true"></i><span>@Localizer["Messages"]</span></a>
                                                         </div>
                                                     </div>
                                                 }

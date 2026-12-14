@@ -1,0 +1,427 @@
+<style>
+    .uv-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .uv-card {
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 6px 20px rgba(18, 50, 40, 0.04);
+    }
+
+    .uv-card-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--admin-text, #163127);
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--admin-border, rgba(33, 79, 60, 0.1));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .uv-profile-head {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+    }
+
+    .uv-avatar {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: var(--admin-primary, #11824e);
+        color: #ffffff;
+        font-size: 22px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .uv-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .uv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+    }
+
+    .uv-field-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--admin-text-soft, #557467);
+        margin-bottom: 4px;
+        display: block;
+    }
+
+    .uv-doc-link {
+        color: #2563eb;
+        text-decoration: underline;
+        font-weight: 600;
+        margin-right: 8px;
+        display: inline-block;
+    }
+</style>
+
+<div class="uv-topbar">
+    <div>
+        <h2 style="margin:0;">Edit: {{vm.form.user.fullName || 'User Details'}}</h2>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">
+            <span class="glyphicon glyphicon-remove"></span> {{::vm.translate.get('Cancel')}}
+        </a>
+        <button type="button" class="btn btn-primary" ng-disabled="vm.isSaving || vm.isLoading" ng-click="vm.save()">
+            <span class="glyphicon glyphicon-ok"></span> {{vm.isSaving ? 'Saving...' : 'Save Changes'}}
+        </button>
+    </div>
+</div>
+
+<div ng-show="vm.isLoading" class="uv-card text-center">
+    Loading user details...
+</div>
+
+<form ng-show="!vm.isLoading" ng-submit="vm.save()">
+    <!-- User Information -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>User Information</span>
+        </div>
+
+        <div class="uv-profile-head">
+            <div class="uv-avatar">
+                <img ng-if="vm.form.profile.profilePic" ng-src="{{vm.form.profile.profilePic}}" alt="Profile" />
+                <span ng-if="!vm.form.profile.profilePic">{{vm.getInitials(vm.form.user.fullName)}}</span>
+            </div>
+            <div>
+                <button type="button"
+                        class="btn btn-default btn-sm"
+                        ngf-select="vm.uploadProfilePic($file)"
+                        accept="image/*">
+                    <span class="glyphicon glyphicon-upload"></span> Upload Profile Picture
+                </button>
+                <button type="button"
+                        class="btn btn-link btn-sm text-danger"
+                        ng-if="vm.form.profile.profilePic"
+                        ng-click="vm.form.profile.profilePic = ''">
+                    Remove
+                </button>
+            </div>
+        </div>
+
+        <div class="uv-grid">
+            <div>
+                <label class="uv-field-label">Full Name</label>
+                <input type="text" class="form-control" ng-model="vm.form.user.fullName" />
+            </div>
+            <div>
+                <label class="uv-field-label">Phone Number</label>
+                <input type="text" class="form-control" ng-model="vm.form.user.phoneNumber" />
+            </div>
+            <div>
+                <label class="uv-field-label">Email</label>
+                <input type="email" class="form-control" ng-model="vm.form.user.email" />
+            </div>
+            <div>
+                <label class="uv-field-label">Age</label>
+                <input type="number" class="form-control" ng-model="vm.form.profile.age" />
+            </div>
+            <div>
+                <label class="uv-field-label">Gender</label>
+                <select class="form-control" ng-model="vm.form.profile.gender">
+                    <option value="">Select</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div>
+                <label class="uv-field-label">Manager of Vendor</label>
+                <select class="form-control" ng-model="vm.form.user.vendorId" ng-options="v.id as v.name for v in vm.vendors">
+                    <option value="">Not Vendor</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="uv-grid" style="margin-top: 14px;">
+            <div>
+                <label class="uv-field-label">Roles</label>
+                <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                    <label class="checkbox-inline" ng-repeat="role in vm.roles" style="margin:0;">
+                        <input type="checkbox"
+                               ng-checked="vm.form.user.roleIds.indexOf(role.id) > -1"
+                               ng-click="vm.toggleRole(role.id)" /> {{role.name}}
+                    </label>
+                </div>
+            </div>
+            <div ng-if="vm.customerGroups.length > 0">
+                <label class="uv-field-label">Customer Groups</label>
+                <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                    <label class="checkbox-inline" ng-repeat="group in vm.customerGroups" style="margin:0;">
+                        <input type="checkbox"
+                               ng-checked="vm.form.user.customerGroupIds.indexOf(group.id) > -1"
+                               ng-click="vm.toggleCustomerGroup(group.id)" /> {{group.name}}
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop & Business Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Shop &amp; Business Details</span>
+        </div>
+        <div class="uv-grid">
+            <div ng-if="vm.form.user.vendorId">
+                <label class="uv-field-label">Vendor Status</label>
+                <select class="form-control" ng-model="vm.form.vendor.status" ng-options="s for s in vm.statusOptions"></select>
+            </div>
+            <div ng-if="vm.form.user.vendorId && vm.form.vendor.status === 'Rejected'">
+                <label class="uv-field-label">Rejection Reason</label>
+                <input type="text" class="form-control" ng-model="vm.form.vendor.rejectionReason" />
+            </div>
+            <div>
+                <label class="uv-field-label">Shop Name</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.shopName" />
+            </div>
+            <div>
+                <label class="uv-field-label">Owner Name</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.ownerName" />
+            </div>
+            <div>
+                <label class="uv-field-label">Primary Contact</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.contactNumberPrimary" />
+            </div>
+            <div>
+                <label class="uv-field-label">Alternate Contact</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.contactNumberAlternate" />
+            </div>
+            <div>
+                <label class="uv-field-label">Business Email</label>
+                <input type="email" class="form-control" ng-model="vm.form.business.email" />
+            </div>
+            <div>
+                <label class="uv-field-label">Village</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.village" />
+            </div>
+            <div>
+                <label class="uv-field-label">Tehsil</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.tehsil" />
+            </div>
+            <div>
+                <label class="uv-field-label">District</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.district" />
+            </div>
+            <div>
+                <label class="uv-field-label">State</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.state" />
+            </div>
+            <div>
+                <label class="uv-field-label">Pincode</label>
+                <input type="text" class="form-control" ng-model="vm.form.business.pincode" />
+            </div>
+        </div>
+    </div>
+
+    <!-- Licences & Compliance -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Licences &amp; Compliance</span>
+            <button type="button" class="btn btn-default btn-xs" ng-click="vm.addLicense()">
+                <span class="glyphicon glyphicon-plus"></span> Add Licence
+            </button>
+        </div>
+        <div class="uv-grid" style="margin-bottom: 14px;">
+            <div>
+                <label class="uv-field-label">GST Number</label>
+                <input type="text" class="form-control" ng-model="vm.form.licensing.gstNumber" />
+            </div>
+            <div>
+                <label class="uv-field-label">PAN Number</label>
+                <input type="text" class="form-control" ng-model="vm.form.licensing.panNumber" />
+            </div>
+        </div>
+        <div class="table-responsive" ng-if="vm.form.licensing.licenses.length > 0">
+            <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Licence Number</th>
+                        <th>Start Date</th>
+                        <th>Expiry Date</th>
+                        <th>Documents</th>
+                        <th style="width:70px;">Remove</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="lic in vm.form.licensing.licenses">
+                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseType" placeholder="e.g. FERTILIZER" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseNumber" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.startDate" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.expiryDate" /></td>
+                        <td>
+                            <div style="margin-bottom: 6px;">
+                                <a ng-if="lic.licenseDocument && lic.licenseDocument.fileUrl"
+                                   ng-href="{{lic.licenseDocument.fileUrl}}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="uv-doc-link">
+                                    {{lic.licenseDocument.fileName || 'Licence Doc'}}
+                                </a>
+                                <button type="button"
+                                        class="btn btn-default btn-xs"
+                                        ngf-select="vm.uploadLicenseDoc($file, lic)">
+                                    <span class="glyphicon glyphicon-upload"></span> {{lic.licenseDocument && lic.licenseDocument.fileUrl ? 'Replace' : 'Upload Licence'}}
+                                </button>
+                            </div>
+                            <div ng-repeat="doc in lic.additionalDocuments" style="display:flex; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
+                                <input type="text" class="form-control input-sm" style="width:140px;" ng-model="doc.documentType" placeholder="Doc Type" />
+                                <a ng-if="doc.fileUrl" ng-href="{{doc.fileUrl}}" target="_blank" rel="noopener noreferrer" class="uv-doc-link">{{doc.fileName || 'View'}}</a>
+                                <button type="button" class="btn btn-default btn-xs" ngf-select="vm.uploadAdditionalDoc($file, doc)">Upload</button>
+                                <button type="button" class="btn btn-danger btn-xs" ng-click="vm.removeSupportingDoc(lic, $index)">&times;</button>
+                            </div>
+                            <button type="button" class="btn btn-link btn-xs" style="padding-left:0;" ng-click="vm.addSupportingDoc(lic)">
+                                + Add Supporting Doc
+                            </button>
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-danger btn-xs" ng-click="vm.removeLicense($index)">
+                                <span class="glyphicon glyphicon-trash"></span>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Operations Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Operations Details</span>
+        </div>
+        <div class="uv-grid">
+            <div>
+                <label class="uv-field-label">Years in Business</label>
+                <input type="number" class="form-control" ng-model="vm.form.operational.yearsInBusiness" />
+            </div>
+            <div>
+                <label class="uv-field-label">Avg Monthly Sales Volume</label>
+                <input type="text" class="form-control" ng-model="vm.form.operational.avgMonthlySalesVolume" />
+            </div>
+            <div>
+                <label class="uv-field-label">Service Areas (comma separated)</label>
+                <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" />
+            </div>
+            <div>
+                <label class="uv-field-label">Company Tie-ups (comma separated)</label>
+                <input type="text" class="form-control" ng-model="vm.form.operational.companyTieupsText" />
+            </div>
+            <div style="display:flex; align-items:center; padding-top:18px;">
+                <label class="checkbox-inline">
+                    <input type="checkbox" ng-model="vm.form.operational.deliveryServiceAvailable" /> Delivery Service Available
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Financial & Bank Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Financial &amp; Bank Details</span>
+            <button type="button" class="btn btn-default btn-xs" ng-click="vm.addBank()">
+                <span class="glyphicon glyphicon-plus"></span> Add Bank
+            </button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px;">
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.upiAvailable" /> UPI Available</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.creditFacility" /> Credit Facility</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.sellingViaZiraat" /> Selling via Ziraat</label>
+        </div>
+        <div class="table-responsive" ng-if="vm.form.financial.bankDetails.length > 0">
+            <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                <thead>
+                    <tr>
+                        <th>Bank Name</th>
+                        <th>Account Holder</th>
+                        <th>Account Number</th>
+                        <th>IFSC</th>
+                        <th>Branch</th>
+                        <th>Active</th>
+                        <th style="width:70px;">Remove</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="bank in vm.form.financial.bankDetails">
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.bankName" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountHolderName" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountNumber" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.ifscCode" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.branchName" /></td>
+                        <td class="text-center"><input type="checkbox" ng-model="bank.isActive" /></td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-danger btn-xs" ng-click="vm.removeBank($index)">
+                                <span class="glyphicon glyphicon-trash"></span>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Support Services -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Support Services</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px;">
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.advisorySupport" /> Advisory Support</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.fieldStaffAvailable" /> Field Staff Available</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.computerAvailable" /> Computer Facility</label>
+        </div>
+        <div class="uv-grid">
+            <div>
+                <label class="uv-field-label">Field Staff Count</label>
+                <input type="number" class="form-control" ng-model="vm.form.support.fieldStaffCount" />
+            </div>
+            <div>
+                <label class="uv-field-label">Delivery Range (sq km)</label>
+                <input type="number" class="form-control" ng-model="vm.form.support.deliveryRange" />
+            </div>
+            <div>
+                <label class="uv-field-label">After-Sales Service</label>
+                <input type="text" class="form-control" ng-model="vm.form.support.afterSalesService" />
+            </div>
+        </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:24px;">
+        <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">Cancel</a>
+        <button type="submit" class="btn btn-primary" ng-disabled="vm.isSaving">
+            <span class="glyphicon glyphicon-ok"></span> {{vm.isSaving ? 'Saving...' : 'Save Changes'}}
+        </button>
+    </div>
+</form>

@@ -43,9 +43,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 var vendor = await _vendorRepository.Query()
                     .FirstOrDefaultAsync(x => x.Id == vendorId);
 
-                if (vendor == null)
+                if (vendor == null || vendor.IsDeleted || !vendor.IsActive || vendor.Status != "Active")
                 {
-                    return NotFound(new { message = "Vendor not found" });
+                    var isDisabled = vendor != null && (vendor.Status == "Disabled" || (!vendor.IsActive && !vendor.IsDeleted));
+                    return NotFound(new
+                    {
+                        message = isDisabled ? "Vendor is Disabled" : "Vendor not found",
+                        isVendorDisabled = isDisabled
+                    });
                 }
 
                 var productCount = await _vendorProductRepository.Query()
@@ -93,9 +98,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 var vendor = await _vendorRepository.Query()
                     .FirstOrDefaultAsync(x => x.Id == vendorId);
 
-                if (vendor == null)
+                if (vendor == null || vendor.IsDeleted || !vendor.IsActive || vendor.Status != "Active")
                 {
-                    return NotFound(new { message = "Vendor not found" });
+                    var isDisabled = vendor != null && (vendor.Status == "Disabled" || (!vendor.IsActive && !vendor.IsDeleted));
+                    return NotFound(new
+                    {
+                        message = isDisabled ? "Vendor is Disabled" : "Vendor not found",
+                        isVendorDisabled = isDisabled
+                    });
                 }
 
                 var query = _vendorProductRepository.Query()
@@ -151,9 +161,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 var vendor = await _vendorRepository.Query()
                     .FirstOrDefaultAsync(x => x.Id == vendorId);
 
-                if (vendor == null)
+                if (vendor == null || vendor.IsDeleted || !vendor.IsActive || vendor.Status != "Active")
                 {
-                    return NotFound(new { message = "Vendor not found" });
+                    var isDisabled = vendor != null && (vendor.Status == "Disabled" || (!vendor.IsActive && !vendor.IsDeleted));
+                    return NotFound(new
+                    {
+                        message = isDisabled ? "Vendor is Disabled" : "Vendor not found",
+                        isVendorDisabled = isDisabled
+                    });
                 }
 
                 var reviewSummary = new
@@ -195,9 +210,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 var vendor = await _vendorRepository.Query()
                     .FirstOrDefaultAsync(x => x.Id == vendorId);
 
-                if (vendor == null)
+                if (vendor == null || vendor.IsDeleted || !vendor.IsActive || vendor.Status != "Active")
                 {
-                    return NotFound(new { message = "Vendor not found" });
+                    var isDisabled = vendor != null && (vendor.Status == "Disabled" || (!vendor.IsActive && !vendor.IsDeleted));
+                    return NotFound(new
+                    {
+                        message = isDisabled ? "Vendor is Disabled" : "Vendor not found",
+                        isVendorDisabled = isDisabled
+                    });
                 }
 
                 var deliveryInfo = new

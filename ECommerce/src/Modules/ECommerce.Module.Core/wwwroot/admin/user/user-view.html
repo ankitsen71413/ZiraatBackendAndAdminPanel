@@ -1,0 +1,505 @@
+<style>
+    .uv-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .uv-card {
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 6px 20px rgba(18, 50, 40, 0.04);
+    }
+
+    .uv-card-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--admin-text, #163127);
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--admin-border, rgba(33, 79, 60, 0.1));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .uv-profile-head {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .uv-avatar {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: var(--admin-primary, #11824e);
+        color: #ffffff;
+        font-size: 22px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .uv-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .uv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 14px;
+    }
+
+    .uv-field-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--admin-text-soft, #557467);
+        margin-bottom: 3px;
+    }
+
+    .uv-field-value {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--admin-text, #163127);
+        word-break: break-word;
+    }
+
+    .uv-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+        margin-right: 6px;
+    }
+
+    .uv-badge-red {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .uv-badge-brown {
+        background: #efe4dc;
+        color: #78350f;
+    }
+
+    .uv-doc-link {
+        color: #2563eb;
+        text-decoration: underline;
+        font-weight: 600;
+        margin-right: 10px;
+        display: inline-block;
+    }
+
+    .uv-empty {
+        color: var(--admin-text-soft, #557467);
+        font-size: 13px;
+        font-style: italic;
+    }
+
+    .uv-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 50, 40, 0.45);
+        backdrop-filter: blur(2px);
+        z-index: 2050;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+
+    .uv-modal-dialog {
+        width: 100%;
+        max-width: 500px;
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14));
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(18, 50, 40, 0.22);
+        overflow: hidden;
+    }
+
+    .uv-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+    }
+
+    .uv-modal-body {
+        padding: 18px 20px;
+    }
+
+    .uv-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+    }
+</style>
+
+<div class="uv-topbar">
+    <div>
+        <h2 style="margin:0;">{{vm.details.user.fullName || 'User Details'}}</h2>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a ui-sref="users" class="btn btn-default">
+            <span class="glyphicon glyphicon-arrow-left"></span> {{::vm.translate.get('Back to Users')}}
+        </a>
+        <a ui-sref="user-edit({id: vm.userId})" class="btn btn-primary">
+            <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit User')}}
+        </a>
+    </div>
+</div>
+
+<div ng-show="vm.isLoading" class="uv-card text-center">
+    Loading user details...
+</div>
+
+<div ng-show="!vm.isLoading && vm.details">
+    <!-- User & Personal Profile -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>User Information</span>
+            <div>
+                <span class="uv-badge" ng-repeat="role in vm.details.user.roles">{{role}}</span>
+            </div>
+        </div>
+        <div class="uv-profile-head" style="margin-bottom: 16px;">
+            <div class="uv-avatar">
+                <img ng-if="vm.details.profile.profilePic" ng-src="{{vm.details.profile.profilePic}}" alt="Profile" />
+                <span ng-if="!vm.details.profile.profilePic">{{vm.getInitials(vm.details.user.fullName)}}</span>
+            </div>
+            <div>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:4px;">
+                    <h3 style="margin:0;">{{vm.details.user.fullName || '-'}}</h3>
+                    <button type="button"
+                            class="btn btn-warning btn-sm"
+                            style="border-radius: 6px; font-weight: 600;"
+                            ng-if="vm.details && vm.details.vendor && vm.details.vendor.status === 'UnderVerification'"
+                            ng-click="vm.openVerificationModal()">
+                        <span class="glyphicon glyphicon-check"></span> Verification
+                    </button>
+                </div>
+                <div style="color: var(--admin-text-soft, #557467); font-size: 13px;">
+                    User ID: #{{vm.details.user.id}} &bull; Joined {{vm.details.user.createdOn | date:'mediumDate'}}
+                </div>
+            </div>
+        </div>
+        <div class="uv-grid">
+            <div>
+                <div class="uv-field-label">Phone Number</div>
+                <div class="uv-field-value">{{vm.details.user.phoneNumber || vm.details.profile.phone || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Email</div>
+                <div class="uv-field-value">{{vm.details.user.email || vm.details.profile.email || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Age</div>
+                <div class="uv-field-value">{{vm.details.profile.age || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Gender</div>
+                <div class="uv-field-value" style="text-transform: capitalize;">{{vm.details.profile.gender || '-'}}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop & Business Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Shop &amp; Business Details</span>
+            <span ng-if="vm.details.vendor"
+                  class="uv-badge"
+                  ng-class="{
+                      'uv-badge-red': vm.details.vendor.status === 'UnderVerification' || vm.details.vendor.status === 'Rejected',
+                      'uv-badge-brown': vm.details.vendor.status === 'Disabled' || vm.details.vendor.status === 'Inactive'
+                  }">
+                {{vm.details.vendor.status === 'UnderVerification' ? 'Under Verification' : vm.details.vendor.status}}
+            </span>
+        </div>
+        <div ng-if="!vm.details.vendor && !vm.details.business" class="uv-empty">
+            No shop or business details submitted.
+        </div>
+        <div ng-if="vm.details.vendor || vm.details.business" class="uv-grid">
+            <div>
+                <div class="uv-field-label">Shop Name</div>
+                <div class="uv-field-value">{{vm.details.business.shopName || vm.details.vendor.name || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Owner Name</div>
+                <div class="uv-field-value">{{vm.details.business.ownerName || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Primary Contact</div>
+                <div class="uv-field-value">{{vm.details.business.contactNumberPrimary || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Alternate Contact</div>
+                <div class="uv-field-value">{{vm.details.business.contactNumberAlternate || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Business Email</div>
+                <div class="uv-field-value">{{vm.details.business.email || vm.details.vendor.email || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Address</div>
+                <div class="uv-field-value">{{vm.formatAddress(vm.details.business)}}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Licences & Compliance -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Licences &amp; Compliance</span>
+        </div>
+        <div ng-if="!vm.details.licensing" class="uv-empty">
+            No licence or compliance details submitted.
+        </div>
+        <div ng-if="vm.details.licensing">
+            <div class="uv-grid" style="margin-bottom: 14px;">
+                <div>
+                    <div class="uv-field-label">GST Number</div>
+                    <div class="uv-field-value">{{vm.details.licensing.gstNumber || '-'}}</div>
+                </div>
+                <div>
+                    <div class="uv-field-label">PAN Number</div>
+                    <div class="uv-field-value">{{vm.details.licensing.panNumber || '-'}}</div>
+                </div>
+            </div>
+            <div ng-if="vm.details.licensing.licenses.length > 0" class="table-responsive">
+                <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Licence Number</th>
+                            <th>Start Date</th>
+                            <th>Expiry Date</th>
+                            <th>Documents</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="lic in vm.details.licensing.licenses">
+                            <td>{{lic.licenseType || '-'}}</td>
+                            <td>{{lic.licenseNumber || '-'}}</td>
+                            <td>{{lic.startDate ? (lic.startDate | date:'mediumDate') : '-'}}</td>
+                            <td>{{lic.expiryDate ? (lic.expiryDate | date:'mediumDate') : '-'}}</td>
+                            <td>
+                                <a ng-if="lic.licenseDocument && lic.licenseDocument.fileUrl"
+                                   ng-href="{{lic.licenseDocument.fileUrl}}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="uv-doc-link">
+                                    {{lic.licenseDocument.fileName || 'Licence Doc'}}
+                                </a>
+                                <span ng-if="lic.licenseDocument && lic.licenseDocument.fileName && !lic.licenseDocument.fileUrl"
+                                      class="uv-badge uv-badge-brown">
+                                    {{lic.licenseDocument.fileName}} (No URL)
+                                </span>
+                                <span ng-repeat="doc in lic.additionalDocuments">
+                                    <a ng-if="doc.fileUrl"
+                                       ng-href="{{doc.fileUrl}}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="uv-doc-link">
+                                        {{doc.documentType || doc.fileName || 'Supporting Doc'}}
+                                    </a>
+                                    <span ng-if="!doc.fileUrl && (doc.fileName || doc.documentType)"
+                                          class="uv-badge uv-badge-brown">
+                                        {{doc.documentType || doc.fileName}} (No URL)
+                                    </span>
+                                </span>
+                                <span ng-if="!lic.licenseDocument && (!lic.additionalDocuments || lic.additionalDocuments.length === 0)">-</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Operations Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Operations Details</span>
+        </div>
+        <div ng-if="!vm.details.operational" class="uv-empty">
+            No operations details submitted.
+        </div>
+        <div ng-if="vm.details.operational" class="uv-grid">
+            <div>
+                <div class="uv-field-label">Years in Business</div>
+                <div class="uv-field-value">{{vm.details.operational.yearsInBusiness != null ? vm.details.operational.yearsInBusiness : '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Delivery Service</div>
+                <div class="uv-field-value">{{vm.details.operational.deliveryServiceAvailable ? 'Available' : 'Not Available'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Avg Monthly Sales Volume</div>
+                <div class="uv-field-value">{{vm.details.operational.avgMonthlySalesVolume || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Service Areas</div>
+                <div class="uv-field-value">{{vm.details.operational.serviceAreas.length ? vm.details.operational.serviceAreas.join(', ') : '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Company Tie-ups</div>
+                <div class="uv-field-value">{{vm.details.operational.companyTieups.length ? vm.details.operational.companyTieups.join(', ') : '-'}}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Financial & Bank Details -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Financial &amp; Bank Details</span>
+        </div>
+        <div ng-if="!vm.details.financial" class="uv-empty">
+            No financial details submitted.
+        </div>
+        <div ng-if="vm.details.financial">
+            <div class="uv-grid" style="margin-bottom: 14px;">
+                <div>
+                    <div class="uv-field-label">UPI Available</div>
+                    <div class="uv-field-value">{{vm.details.financial.upiAvailable ? 'Yes' : 'No'}}</div>
+                </div>
+                <div>
+                    <div class="uv-field-label">Credit Facility</div>
+                    <div class="uv-field-value">{{vm.details.financial.creditFacility ? 'Yes' : 'No'}}</div>
+                </div>
+                <div>
+                    <div class="uv-field-label">Selling via Ziraat</div>
+                    <div class="uv-field-value">{{vm.details.financial.sellingViaZiraat ? 'Yes' : 'No'}}</div>
+                </div>
+            </div>
+            <div ng-if="vm.details.financial.bankDetails.length > 0" class="table-responsive">
+                <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                    <thead>
+                        <tr>
+                            <th>Bank Name</th>
+                            <th>Account Holder</th>
+                            <th>Account Number</th>
+                            <th>IFSC</th>
+                            <th>Branch</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="bank in vm.details.financial.bankDetails">
+                            <td>{{bank.bankName || '-'}} <span ng-if="bank.isActive" class="uv-badge">Active</span></td>
+                            <td>{{bank.accountHolderName || '-'}}</td>
+                            <td>{{bank.accountNumber || '-'}}</td>
+                            <td>{{bank.ifscCode || '-'}}</td>
+                            <td>{{bank.branchName || '-'}}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Support Services -->
+    <div class="uv-card">
+        <div class="uv-card-title">
+            <span>Support Services</span>
+        </div>
+        <div ng-if="!vm.details.support" class="uv-empty">
+            No support service details submitted.
+        </div>
+        <div ng-if="vm.details.support" class="uv-grid">
+            <div>
+                <div class="uv-field-label">Advisory Support</div>
+                <div class="uv-field-value">{{vm.details.support.advisorySupport ? 'Yes' : 'No'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Field Staff</div>
+                <div class="uv-field-value">{{vm.details.support.fieldStaffAvailable ? ('Yes (' + (vm.details.support.fieldStaffCount || 0) + ')') : 'No'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Delivery Range (sq km)</div>
+                <div class="uv-field-value">{{vm.details.support.deliveryRange != null ? vm.details.support.deliveryRange : '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Computer Facility</div>
+                <div class="uv-field-value">{{vm.details.support.computerAvailable ? 'Yes' : 'No'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">After-Sales Service</div>
+                <div class="uv-field-value">{{vm.details.support.afterSalesService || '-'}}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Verification Modal -->
+<div class="uv-modal-backdrop" ng-if="vm.isVerificationModalOpen" ng-click="vm.closeVerificationModal()">
+    <div class="uv-modal-dialog" ng-click="$event.stopPropagation()">
+        <div class="uv-modal-header">
+            <h3 style="margin:0; font-size:17px; font-weight:700;">Profile Verification</h3>
+            <button type="button" class="close" ng-click="vm.closeVerificationModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="uv-modal-body">
+            <p style="margin-bottom: 12px; color: var(--admin-text, #163127);">
+                Review <strong>{{vm.details.vendor.name || vm.details.user.fullName}}</strong>'s details and uploaded documents, then approve or reject this verification request.
+            </p>
+            <div ng-if="vm.isRejectMode" class="form-group" style="margin-bottom:0;">
+                <label style="font-weight:600;">Rejection Reason <span style="color:#c0392b;">*</span></label>
+                <textarea class="form-control"
+                          rows="4"
+                          ng-model="vm.rejectionReason"
+                          placeholder="Enter reason for rejection (required)..."></textarea>
+            </div>
+        </div>
+        <div class="uv-modal-footer" ng-if="!vm.isRejectMode">
+            <button type="button"
+                    class="btn btn-success"
+                    ng-disabled="vm.isSubmittingDecision"
+                    ng-click="vm.approveVendor()">
+                {{vm.isSubmittingDecision ? 'Processing...' : 'Approve'}}
+            </button>
+            <button type="button"
+                    class="btn btn-danger"
+                    ng-disabled="vm.isSubmittingDecision"
+                    ng-click="vm.isRejectMode = true">
+                Reject
+            </button>
+        </div>
+        <div class="uv-modal-footer" ng-if="vm.isRejectMode">
+            <button type="button"
+                    class="btn btn-default"
+                    ng-disabled="vm.isSubmittingDecision"
+                    ng-click="vm.isRejectMode = false">
+                Back
+            </button>
+            <button type="button"
+                    class="btn btn-danger"
+                    ng-disabled="vm.isSubmittingDecision"
+                    ng-click="vm.rejectVendor()">
+                {{vm.isSubmittingDecision ? 'Rejecting...' : 'Confirm Reject'}}
+            </button>
+        </div>
+    </div>
+</div>

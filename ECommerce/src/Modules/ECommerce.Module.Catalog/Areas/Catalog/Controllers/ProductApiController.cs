@@ -23,7 +23,7 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
 {
     [Area("Catalog")]
     [ApiController]
-    [Authorize(Roles = "admin, vendor")]
+    [Authorize(Roles = "admin, vendor, Vendor")]
     [Authorize]
     [Route("api/products")]
     public class ProductApiController : ControllerBase
@@ -96,8 +96,13 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
                 .Include(x => x.Categories)
                 .FirstOrDefault(x => x.Id == id);
 
+            if (product == null)
+            {
+                return NotFound();
+            }
+
             var currentUser = await _workContext.GetCurrentUser();
-            if (!User.IsInRole("admin") && product.VendorId != currentUser.VendorId)
+            if (!User.IsInRole("admin") && !User.IsInRole("Admin") && product.VendorId != null && product.VendorId != currentUser.VendorId)
             {
                 return BadRequest(new { error = "You don't have permission to manage this product" });
             }
@@ -225,6 +230,7 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
                 query = query.Where(x => x.VendorId == currentUser.VendorId);
             }
 
+            bool hasExplicitVisibilityFilter = false;
             if (param.Search.PredicateObject != null)
             {
                 dynamic search = param.Search.PredicateObject;
@@ -242,6 +248,7 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
 
                 if (search.IsVisibleIndividually != null)
                 {
+                    hasExplicitVisibilityFilter = true;
                     bool isVisibleIndividually = search.IsVisibleIndividually;
                     query = query.Where(x => x.IsVisibleIndividually == isVisibleIndividually);
                 }
@@ -266,6 +273,11 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
                         query = query.Where(x => x.CreatedOn >= after);
                     }
                 }
+            }
+
+            if (!hasExplicitVisibilityFilter)
+            {
+                query = query.Where(x => x.IsVisibleIndividually);
             }
 
             var gridData = query.ToSmartTableResult(

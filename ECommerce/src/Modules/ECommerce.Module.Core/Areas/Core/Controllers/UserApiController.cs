@@ -20,12 +20,510 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
         private readonly IRepository<User> _userRepository;
         private readonly IUserService _userService;
         private readonly UserManager<User> _userManager;
+        private readonly IRepository<Vendor> _vendorRepository;
+        private readonly IRepository<Profile> _profileRepository;
+        private readonly IRepository<BusinessInformation> _businessRepository;
+        private readonly IRepository<LicensingCompliance> _licensingRepository;
+        private readonly IRepository<OperationalDetails> _operationalRepository;
+        private readonly IRepository<FinancialPayment> _financialRepository;
+        private readonly IRepository<SupportServices> _supportRepository;
 
-        public UserApiController(IRepository<User> userRepository, IUserService userService, UserManager<User> userManager)
+        public UserApiController(
+            IRepository<User> userRepository,
+            IUserService userService,
+            UserManager<User> userManager,
+            IRepository<Vendor> vendorRepository,
+            IRepository<Profile> profileRepository,
+            IRepository<BusinessInformation> businessRepository,
+            IRepository<LicensingCompliance> licensingRepository,
+            IRepository<OperationalDetails> operationalRepository,
+            IRepository<FinancialPayment> financialRepository,
+            IRepository<SupportServices> supportRepository)
         {
             _userRepository = userRepository;
             _userService = userService;
             _userManager = userManager;
+            _vendorRepository = vendorRepository;
+            _profileRepository = profileRepository;
+            _businessRepository = businessRepository;
+            _licensingRepository = licensingRepository;
+            _operationalRepository = operationalRepository;
+            _financialRepository = financialRepository;
+            _supportRepository = supportRepository;
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpGet("{id}/details")]
+        public async Task<IActionResult> GetUserDetails(long id)
+        {
+            var user = await _userRepository.Query()
+                .AsNoTracking()
+                .Include(x => x.Roles).ThenInclude(r => r.Role)
+                .Include(x => x.CustomerGroups).ThenInclude(g => g.CustomerGroup)
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (user == null)
+            {
+                return NotFound(new { error = "User not found." });
+            }
+
+            var vendor = user.VendorId.HasValue
+                ? await _vendorRepository.Query()
+                    .AsNoTracking()
+                    .Where(x => x.Id == user.VendorId.Value && !x.IsDeleted)
+                    .Select(x => new
+                    {
+                        x.Id,
+                        x.Name,
+                        x.Slug,
+                        x.Email,
+                        x.Description,
+                        x.IsActive,
+                        x.Status,
+                        x.RejectionReason,
+                        x.CreatedOn
+                    })
+                    .FirstOrDefaultAsync()
+                : null;
+
+            var profile = await _profileRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.CoreUserId == id)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.FullName,
+                    x.Email,
+                    x.Phone,
+                    x.Age,
+                    x.Gender,
+                    x.ProfilePic,
+                    x.CreatedOn
+                })
+                .FirstOrDefaultAsync();
+
+            var business = await _businessRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.UserId == id)
+                .OrderByDescending(x => x.Id)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.ShopName,
+                    x.OwnerName,
+                    x.ContactNumberPrimary,
+                    x.ContactNumberAlternate,
+                    x.Email,
+                    x.Village,
+                    x.Tehsil,
+                    x.District,
+                    x.State,
+                    x.Pincode,
+                    x.Latitude,
+                    x.Longitude
+                })
+                .FirstOrDefaultAsync();
+
+            var licensing = await _licensingRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.SupplierProfileId == id)
+                .Include(x => x.Licenses).ThenInclude(l => l.LicenseDocument)
+                .Include(x => x.Licenses).ThenInclude(l => l.AdditionalDocuments)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.GSTNumber,
+                    x.PANNumber,
+                    licenses = x.Licenses.Select(l => new
+                    {
+                        l.Id,
+                        l.LicenseType,
+                        l.LicenseNumber,
+                        l.StartDate,
+                        l.ExpiryDate,
+                        licenseDocument = l.LicenseDocument == null ? null : new
+                        {
+                            l.LicenseDocument.Id,
+                            l.LicenseDocument.FileName,
+                            l.LicenseDocument.FileUrl
+                        },
+                        additionalDocuments = l.AdditionalDocuments.Select(d => new
+                        {
+                            d.Id,
+                            d.DocumentType,
+                            d.FileName,
+                            d.FileUrl
+                        }).ToList()
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            var operational = await _operationalRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.SupplierProfileId == id)
+                .Include(x => x.ServiceAreas)
+                .Include(x => x.CompanyTieups)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.YearsInBusiness,
+                    x.DeliveryServiceAvailable,
+                    x.AvgMonthlySalesVolume,
+                    serviceAreas = x.ServiceAreas.Select(s => s.PlaceName).ToList(),
+                    companyTieups = x.CompanyTieups.Select(c => c.Name).ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            var financial = await _financialRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.SupplierProfileId == id)
+                .Include(x => x.BankDetails)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.UpiAvailable,
+                    x.CreditFacility,
+                    x.SellingViaZiraat,
+                    bankDetails = x.BankDetails.Select(b => new
+                    {
+                        b.Id,
+                        b.BankName,
+                        b.AccountHolderName,
+                        b.AccountNumber,
+                        b.IFSCCode,
+                        b.BranchName,
+                        b.IsActive
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            var support = await _supportRepository.Query()
+                .AsNoTracking()
+                .Where(x => x.SupplierProfileId == id)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.AdvisorySupport,
+                    x.FieldStaffAvailable,
+                    x.FieldStaffCount,
+                    x.AfterSalesService,
+                    x.DeliveryRange,
+                    x.ComputerAvailable
+                })
+                .FirstOrDefaultAsync();
+
+            return Ok(new
+            {
+                user = new
+                {
+                    user.Id,
+                    user.FullName,
+                    user.Email,
+                    user.PhoneNumber,
+                    user.VendorId,
+                    user.CreatedOn,
+                    roles = user.Roles.Select(r => r.Role.Name).ToList(),
+                    roleIds = user.Roles.Select(r => r.RoleId).ToList(),
+                    customerGroups = user.CustomerGroups.Select(g => g.CustomerGroup.Name).ToList(),
+                    customerGroupIds = user.CustomerGroups.Select(g => g.CustomerGroupId).ToList()
+                },
+                vendor,
+                profile,
+                business,
+                licensing,
+                operational,
+                financial,
+                support
+            });
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpPut("{id}/details")]
+        public async Task<IActionResult> UpdateUserDetails(long id, [FromBody] AdminUpdateUserDetailsRequest model)
+        {
+            if (model == null)
+            {
+                return BadRequest(new { error = "Invalid payload." });
+            }
+
+            var user = await _userRepository.Query()
+                .Include(x => x.Roles)
+                .Include(x => x.CustomerGroups)
+                .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+            if (user == null)
+            {
+                return NotFound(new { error = "User not found." });
+            }
+
+            if (model.User != null)
+            {
+                user.FullName = model.User.FullName ?? user.FullName;
+                user.Email = model.User.Email ?? user.Email;
+                user.NormalizedEmail = string.IsNullOrWhiteSpace(user.Email) ? user.NormalizedEmail : user.Email.ToUpperInvariant();
+                user.PhoneNumber = model.User.PhoneNumber;
+                user.VendorId = model.User.VendorId;
+                user.LatestUpdatedOn = DateTimeOffset.Now;
+
+                var roleIds = model.User.RoleIds ?? new System.Collections.Generic.List<long>();
+                var groupIds = model.User.CustomerGroupIds ?? new System.Collections.Generic.List<long>();
+                AddOrDeleteRoles(new UserForm { RoleIds = roleIds }, user);
+                AddOrDeleteCustomerGroups(new UserForm { CustomerGroupIds = groupIds }, user);
+                await _userRepository.SaveChangesAsync();
+            }
+
+            if (model.Profile != null)
+            {
+                var profile = await _profileRepository.Query().FirstOrDefaultAsync(x => x.CoreUserId == id);
+                if (profile == null)
+                {
+                    profile = new Profile
+                    {
+                        CoreUserId = id,
+                        CreatedOn = DateTime.UtcNow
+                    };
+                    _profileRepository.Add(profile);
+                }
+
+                profile.FullName = model.Profile.FullName ?? model.User?.FullName ?? profile.FullName;
+                profile.Email = model.Profile.Email ?? model.User?.Email ?? profile.Email;
+                profile.Phone = model.Profile.Phone ?? model.User?.PhoneNumber ?? profile.Phone;
+                profile.Age = model.Profile.Age;
+                profile.Gender = model.Profile.Gender;
+                if (model.Profile.ProfilePic != null)
+                {
+                    profile.ProfilePic = model.Profile.ProfilePic;
+                }
+                await _profileRepository.SaveChangesAsync();
+            }
+
+            if (model.Vendor != null && user.VendorId.HasValue)
+            {
+                var vendor = await _vendorRepository.Query()
+                    .FirstOrDefaultAsync(x => x.Id == user.VendorId.Value && !x.IsDeleted);
+                if (vendor != null)
+                {
+                    vendor.Name = string.IsNullOrWhiteSpace(model.Vendor.Name) ? vendor.Name : model.Vendor.Name.Trim();
+                    vendor.Email = model.Vendor.Email;
+                    if (!string.IsNullOrWhiteSpace(model.Vendor.Status))
+                    {
+                        vendor.Status = model.Vendor.Status.Trim();
+                        vendor.IsActive = string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase);
+                    }
+                    vendor.RejectionReason = string.Equals(vendor.Status, "Rejected", StringComparison.OrdinalIgnoreCase)
+                        ? model.Vendor.RejectionReason
+                        : null;
+                    vendor.LatestUpdatedOn = DateTimeOffset.Now;
+                    await _vendorRepository.SaveChangesAsync();
+                }
+            }
+
+            if (model.Business != null)
+            {
+                var business = await _businessRepository.Query()
+                    .OrderByDescending(x => x.Id)
+                    .FirstOrDefaultAsync(x => x.UserId == id);
+                if (business == null)
+                {
+                    business = new BusinessInformation
+                    {
+                        UserId = id,
+                        VendorId = user.VendorId ?? 0
+                    };
+                    _businessRepository.Add(business);
+                }
+
+                business.ShopName = model.Business.ShopName;
+                business.OwnerName = model.Business.OwnerName;
+                business.ContactNumberPrimary = model.Business.ContactNumberPrimary;
+                business.ContactNumberAlternate = model.Business.ContactNumberAlternate;
+                business.Email = model.Business.Email;
+                business.Village = model.Business.Village;
+                business.Tehsil = model.Business.Tehsil;
+                business.District = model.Business.District;
+                business.State = model.Business.State;
+                business.Pincode = model.Business.Pincode;
+                await _businessRepository.SaveChangesAsync();
+            }
+
+            if (model.Licensing != null)
+            {
+                var licensing = await _licensingRepository.Query()
+                    .Include(x => x.Licenses).ThenInclude(l => l.LicenseDocument)
+                    .Include(x => x.Licenses).ThenInclude(l => l.AdditionalDocuments)
+                    .FirstOrDefaultAsync(x => x.SupplierProfileId == id);
+
+                if (licensing == null)
+                {
+                    licensing = new LicensingCompliance { SupplierProfileId = id };
+                    _licensingRepository.Add(licensing);
+                }
+
+                licensing.GSTNumber = model.Licensing.GSTNumber;
+                licensing.PANNumber = model.Licensing.PANNumber;
+
+                if (model.Licensing.Licenses != null)
+                {
+                    var incomingIds = model.Licensing.Licenses.Where(l => l.Id > 0).Select(l => l.Id).ToHashSet();
+                    var toRemove = licensing.Licenses.Where(l => !incomingIds.Contains(l.Id)).ToList();
+                    foreach (var rem in toRemove)
+                    {
+                        licensing.Licenses.Remove(rem);
+                    }
+
+                    foreach (var licVm in model.Licensing.Licenses)
+                    {
+                        var lic = licVm.Id > 0
+                            ? licensing.Licenses.FirstOrDefault(l => l.Id == licVm.Id)
+                            : null;
+
+                        if (lic == null)
+                        {
+                            lic = new License();
+                            licensing.Licenses.Add(lic);
+                        }
+
+                        lic.LicenseType = licVm.LicenseType;
+                        lic.LicenseNumber = licVm.LicenseNumber;
+                        lic.StartDate = licVm.StartDate;
+                        lic.ExpiryDate = licVm.ExpiryDate;
+
+                        if (licVm.LicenseDocument != null && (!string.IsNullOrWhiteSpace(licVm.LicenseDocument.FileUrl) || !string.IsNullOrWhiteSpace(licVm.LicenseDocument.FileName)))
+                        {
+                            if (lic.LicenseDocument == null)
+                            {
+                                lic.LicenseDocument = new LicenseDocument();
+                            }
+                            lic.LicenseDocument.FileName = licVm.LicenseDocument.FileName;
+                            lic.LicenseDocument.FileUrl = licVm.LicenseDocument.FileUrl;
+                        }
+                        else if (licVm.LicenseDocument == null)
+                        {
+                            lic.LicenseDocument = null;
+                        }
+
+                        if (licVm.AdditionalDocuments != null)
+                        {
+                            lic.AdditionalDocuments.Clear();
+                            foreach (var docVm in licVm.AdditionalDocuments)
+                            {
+                                if (string.IsNullOrWhiteSpace(docVm.FileUrl) && string.IsNullOrWhiteSpace(docVm.FileName))
+                                {
+                                    continue;
+                                }
+                                lic.AdditionalDocuments.Add(new AdditionalDocument
+                                {
+                                    DocumentType = docVm.DocumentType,
+                                    FileName = docVm.FileName,
+                                    FileUrl = docVm.FileUrl
+                                });
+                            }
+                        }
+                    }
+                }
+
+                await _licensingRepository.SaveChangesAsync();
+            }
+
+            if (model.Operational != null)
+            {
+                var operational = await _operationalRepository.Query()
+                    .Include(x => x.ServiceAreas)
+                    .Include(x => x.CompanyTieups)
+                    .FirstOrDefaultAsync(x => x.SupplierProfileId == id);
+
+                if (operational == null)
+                {
+                    operational = new OperationalDetails { SupplierProfileId = id };
+                    _operationalRepository.Add(operational);
+                }
+
+                operational.YearsInBusiness = model.Operational.YearsInBusiness;
+                operational.DeliveryServiceAvailable = model.Operational.DeliveryServiceAvailable;
+                operational.AvgMonthlySalesVolume = model.Operational.AvgMonthlySalesVolume;
+
+                if (model.Operational.ServiceAreas != null)
+                {
+                    operational.ServiceAreas.Clear();
+                    foreach (var area in model.Operational.ServiceAreas.Where(s => !string.IsNullOrWhiteSpace(s)))
+                    {
+                        operational.ServiceAreas.Add(new ServiceArea { PlaceName = area.Trim() });
+                    }
+                }
+
+                if (model.Operational.CompanyTieups != null)
+                {
+                    operational.CompanyTieups.Clear();
+                    foreach (var tieup in model.Operational.CompanyTieups.Where(c => !string.IsNullOrWhiteSpace(c)))
+                    {
+                        operational.CompanyTieups.Add(new CompanyTieup { Name = tieup.Trim() });
+                    }
+                }
+
+                await _operationalRepository.SaveChangesAsync();
+            }
+
+            if (model.Financial != null)
+            {
+                var financial = await _financialRepository.Query()
+                    .Include(x => x.BankDetails)
+                    .FirstOrDefaultAsync(x => x.SupplierProfileId == id);
+
+                if (financial == null)
+                {
+                    financial = new FinancialPayment { SupplierProfileId = id };
+                    _financialRepository.Add(financial);
+                }
+
+                financial.UpiAvailable = model.Financial.UpiAvailable;
+                financial.CreditFacility = model.Financial.CreditFacility;
+                financial.SellingViaZiraat = model.Financial.SellingViaZiraat;
+
+                if (model.Financial.BankDetails != null)
+                {
+                    financial.BankDetails.Clear();
+                    foreach (var bankVm in model.Financial.BankDetails)
+                    {
+                        if (string.IsNullOrWhiteSpace(bankVm.BankName) && string.IsNullOrWhiteSpace(bankVm.AccountNumber))
+                        {
+                            continue;
+                        }
+                        financial.BankDetails.Add(new BankDetails
+                        {
+                            BankName = bankVm.BankName,
+                            AccountHolderName = bankVm.AccountHolderName,
+                            AccountNumber = bankVm.AccountNumber,
+                            IFSCCode = bankVm.IfscCode,
+                            BranchName = bankVm.BranchName,
+                            IsActive = bankVm.IsActive
+                        });
+                    }
+                }
+
+                await _financialRepository.SaveChangesAsync();
+            }
+
+            if (model.Support != null)
+            {
+                var support = await _supportRepository.Query()
+                    .FirstOrDefaultAsync(x => x.SupplierProfileId == id);
+
+                if (support == null)
+                {
+                    support = new SupportServices { SupplierProfileId = id };
+                    _supportRepository.Add(support);
+                }
+
+                support.AdvisorySupport = model.Support.AdvisorySupport;
+                support.FieldStaffAvailable = model.Support.FieldStaffAvailable;
+                support.FieldStaffCount = model.Support.FieldStaffCount;
+                support.DeliveryRange = model.Support.DeliveryRange;
+                support.ComputerAvailable = model.Support.ComputerAvailable;
+                support.AfterSalesService = model.Support.AfterSalesService;
+                await _supportRepository.SaveChangesAsync();
+            }
+
+            return Ok(new { success = true });
         }
 
         [Authorize(Roles = "admin")]
@@ -81,6 +579,12 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                     query = query.Where(x => x.FullName.Contains(fullName));
                 }
 
+                if (search.PhoneNumber != null)
+                {
+                    string phoneNumber = search.PhoneNumber;
+                    query = query.Where(x => x.PhoneNumber != null && x.PhoneNumber.Contains(phoneNumber));
+                }
+
                 if (search.RoleId != null)
                 {
                     long roleId = search.RoleId;
@@ -115,6 +619,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 {
                     user.Id,
                     user.Email,
+                    user.PhoneNumber,
                     user.FullName,
                     user.CreatedOn,
                     Roles = user.Roles.Select(x => x.Role.Name),
@@ -229,9 +734,19 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return NotFound();
             }
 
+            var deletedSuffix = $"_deleted_{user.Id}";
             user.IsDeleted = true;
             user.LockoutEnabled = true;
             user.LockoutEnd = DateTime.Now.AddYears(200);
+            user.LatestUpdatedOn = DateTimeOffset.Now;
+            if (!string.IsNullOrEmpty(user.UserName) && !user.UserName.EndsWith(deletedSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                user.UserName += deletedSuffix;
+            }
+            if (!string.IsNullOrEmpty(user.NormalizedUserName) && !user.NormalizedUserName.EndsWith(deletedSuffix.ToUpperInvariant(), StringComparison.Ordinal))
+            {
+                user.NormalizedUserName += deletedSuffix.ToUpperInvariant();
+            }
             await _userRepository.SaveChangesAsync();
             return NoContent();
         }
@@ -301,5 +816,121 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 ModelState.AddModelError(string.Empty, error.Description);
             }
         }
+    }
+
+    public class AdminUpdateUserDetailsRequest
+    {
+        public AdminUserBasicDto User { get; set; }
+        public AdminProfileDto Profile { get; set; }
+        public AdminVendorDto Vendor { get; set; }
+        public AdminBusinessDto Business { get; set; }
+        public AdminLicensingDto Licensing { get; set; }
+        public AdminOperationalDto Operational { get; set; }
+        public AdminFinancialDto Financial { get; set; }
+        public AdminSupportDto Support { get; set; }
+    }
+
+    public class AdminUserBasicDto
+    {
+        public string FullName { get; set; }
+        public string Email { get; set; }
+        public string PhoneNumber { get; set; }
+        public long? VendorId { get; set; }
+        public System.Collections.Generic.List<long> RoleIds { get; set; }
+        public System.Collections.Generic.List<long> CustomerGroupIds { get; set; }
+    }
+
+    public class AdminProfileDto
+    {
+        public string FullName { get; set; }
+        public string Email { get; set; }
+        public string Phone { get; set; }
+        public int? Age { get; set; }
+        public string Gender { get; set; }
+        public string ProfilePic { get; set; }
+    }
+
+    public class AdminVendorDto
+    {
+        public string Name { get; set; }
+        public string Email { get; set; }
+        public string Status { get; set; }
+        public string RejectionReason { get; set; }
+    }
+
+    public class AdminBusinessDto
+    {
+        public string ShopName { get; set; }
+        public string OwnerName { get; set; }
+        public string ContactNumberPrimary { get; set; }
+        public string ContactNumberAlternate { get; set; }
+        public string Email { get; set; }
+        public string Village { get; set; }
+        public string Tehsil { get; set; }
+        public string District { get; set; }
+        public string State { get; set; }
+        public string Pincode { get; set; }
+    }
+
+    public class AdminLicensingDto
+    {
+        public string GSTNumber { get; set; }
+        public string PANNumber { get; set; }
+        public System.Collections.Generic.List<AdminLicenseItemDto> Licenses { get; set; }
+    }
+
+    public class AdminLicenseItemDto
+    {
+        public long Id { get; set; }
+        public string LicenseType { get; set; }
+        public string LicenseNumber { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? ExpiryDate { get; set; }
+        public AdminDocDto LicenseDocument { get; set; }
+        public System.Collections.Generic.List<AdminDocDto> AdditionalDocuments { get; set; }
+    }
+
+    public class AdminDocDto
+    {
+        public string DocumentType { get; set; }
+        public string FileName { get; set; }
+        public string FileUrl { get; set; }
+    }
+
+    public class AdminOperationalDto
+    {
+        public int? YearsInBusiness { get; set; }
+        public bool DeliveryServiceAvailable { get; set; }
+        public string AvgMonthlySalesVolume { get; set; }
+        public System.Collections.Generic.List<string> ServiceAreas { get; set; }
+        public System.Collections.Generic.List<string> CompanyTieups { get; set; }
+    }
+
+    public class AdminFinancialDto
+    {
+        public bool UpiAvailable { get; set; }
+        public bool CreditFacility { get; set; }
+        public bool SellingViaZiraat { get; set; }
+        public System.Collections.Generic.List<AdminBankDto> BankDetails { get; set; }
+    }
+
+    public class AdminBankDto
+    {
+        public string BankName { get; set; }
+        public string AccountHolderName { get; set; }
+        public string AccountNumber { get; set; }
+        public string IfscCode { get; set; }
+        public string BranchName { get; set; }
+        public bool IsActive { get; set; }
+    }
+
+    public class AdminSupportDto
+    {
+        public bool AdvisorySupport { get; set; }
+        public bool FieldStaffAvailable { get; set; }
+        public int? FieldStaffCount { get; set; }
+        public int? DeliveryRange { get; set; }
+        public bool ComputerAvailable { get; set; }
+        public string AfterSalesService { get; set; }
     }
 }

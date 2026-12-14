@@ -42,6 +42,7 @@ namespace ECommerce.Module.Notifications
             services.AddTransient<INotificationHandler<OrderChanged>, OrderChangedCustomerNotificationHandler>();
             services.AddTransient<NotificationDistributionJob>();
             services.AddTransient<WeatherAlertBackgroundJob>();
+            services.AddTransient<LicenseExpiryReminderJob>();
         }
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)

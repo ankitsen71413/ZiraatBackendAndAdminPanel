@@ -9,51 +9,554 @@
     </div>
 </div>
 
-<table class="table table-striped" st-pipe="vm.getVendors" st-table="vm.vendors">
-    <thead>
-        <tr>
-            <th st-sort="Name" class="sortable">{{::vm.translate.get('Name')}}</th>
-            <th st-sort="Email" class="sortable">{{::vm.translate.get('Email')}}</th>
-            <th class="text-center">{{::vm.translate.get('Is Active')}}</th>
-            <th st-sort="CreatedOn" class="sortable">{{::vm.translate.get('Created On')}}</th>
-            <th>{{::vm.translate.get('Actions')}}</th>
-        </tr>
-        <tr>
-            <th>
-                <div class="form-group">
-                    <input class="form-control" st-search="FullName" />
-                </div>
-            </th>
-            <th>
-                <div class="form-group">
-                    <input class="form-control" st-search="Email" />
-                </div>
-            </th>
-            <th></th>
-            <th><st-date-range predicate="CreatedOn" before="query.before" after="query.after"></st-date-range></th>
-            <th></th>
-        </tr>
-        <tr>
-            <th ng-show="!vm.isLoading" colspan="5">{{vm.tableStateRef.pagination.totalItemCount | number:0}} {{::vm.translate.get('records found')}}</th>
-        </tr>
-    </thead>
+<style>
+    .vendors-filter-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 16px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .vendors-filter-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        align-items: end;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .vendors-filter-item {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .vendors-filter-item label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+        margin: 0 0 6px;
+        line-height: 1.3;
+    }
+
+    .vendors-filter-item .form-control {
+        width: 100%;
+        height: 36px;
+        box-sizing: border-box;
+    }
+
+    .vendors-filter-date {
+        grid-column: span 2;
+        min-width: 0;
+    }
+
+    .vendors-filter-date .date-filter {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        column-gap: 12px !important;
+        row-gap: 6px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .vendors-filter-date .date-filter > label {
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        color: #334155 !important;
+        margin: 0 !important;
+        line-height: 1.3 !important;
+    }
+
+    .vendors-filter-date .date-filter > label:first-of-type {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .vendors-filter-date .date-filter > .input-group:first-of-type {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .vendors-filter-date .date-filter > label:last-of-type {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .vendors-filter-date .date-filter > .input-group:last-of-type {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .vendors-filter-date .date-filter .input-group {
+        display: flex !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    .vendors-filter-date .date-filter .input-group > .form-control {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        width: 1% !important;
+        height: 36px !important;
+    }
+
+    .vendors-filter-date .date-filter .input-group > .input-group-btn {
+        width: auto !important;
+        flex: 0 0 auto !important;
+        display: flex !important;
+    }
+
+    .vendors-filter-date .date-filter .input-group > .input-group-btn > .btn {
+        height: 36px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+
+    @media (max-width: 767px) {
+        .vendors-filter-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .vendors-filter-date {
+            grid-column: span 1;
+        }
+
+        .vendors-filter-date .date-filter {
+            grid-template-columns: 1fr !important;
+        }
+
+        .vendors-filter-date .date-filter > label:first-of-type,
+        .vendors-filter-date .date-filter > .input-group:first-of-type,
+        .vendors-filter-date .date-filter > label:last-of-type,
+        .vendors-filter-date .date-filter > .input-group:last-of-type {
+            grid-column: 1;
+            grid-row: auto;
+        }
+    }
+
+    .vendors-pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--admin-surface-strong, #ffffff);
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px);
+    }
+
+    .vendors-pagination-info {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--admin-text-soft, #557467);
+    }
+
+    .vendors-page-size-select {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        background-color: var(--admin-primary-soft, #dff4e7);
+        color: var(--admin-primary-strong, #0a6a3e);
+        border: 1px solid rgba(17, 130, 78, 0.22);
+        border-radius: 999px;
+        padding: 4px 26px 4px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%230a6a3e' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+    }
+
+    .vendors-page-size-select:focus {
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(17, 130, 78, 0.2);
+    }
+
+    .vendors-pagination-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .vendors-page-btn {
+        min-width: 32px;
+        height: 32px;
+        padding: 0 6px;
+        border-radius: 50%;
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        background: var(--admin-surface-strong, #ffffff);
+        color: var(--admin-text, #163127);
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .vendors-page-btn:hover:not(:disabled):not(.active) {
+        background: var(--admin-primary-soft, #dff4e7);
+        border-color: rgba(17, 130, 78, 0.28);
+        color: var(--admin-primary-strong, #0a6a3e);
+    }
+
+    .vendors-page-btn.active {
+        background: var(--admin-primary, #11824e);
+        border-color: var(--admin-primary, #11824e);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    .vendors-page-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        background: #f4f8f5;
+    }
+
+    .vendors-page-ellipsis {
+        min-width: 24px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--admin-text-soft, #557467);
+        font-size: 13px;
+        user-select: none;
+    }
+
+    .vendors-bulk-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        margin-bottom: 12px;
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+        border-radius: var(--admin-radius-sm, 12px);
+        font-size: 13px;
+        color: var(--admin-text, #163127);
+        font-weight: 600;
+    }
+
+    .vendors-bulk-delete-btn {
+        background: #ffffff;
+        color: var(--admin-danger, #c4554f);
+        border: 1px solid rgba(196, 85, 79, 0.45);
+        border-radius: 8px;
+        padding: 5px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .vendors-bulk-delete-btn:hover {
+        background: var(--admin-danger, #c4554f);
+        color: #ffffff;
+    }
+
+    .vendors-bulk-message-btn {
+        background: #ffffff;
+        color: var(--admin-primary, #11824e);
+        border: 1px solid rgba(17, 130, 78, 0.45);
+        border-radius: 8px;
+        padding: 5px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .vendors-bulk-message-btn:hover {
+        background: var(--admin-primary, #11824e);
+        color: #ffffff;
+    }
+
+    .vendors-checkbox-col {
+        width: 44px;
+        text-align: center;
+        vertical-align: middle !important;
+    }
+
+    .vendors-sno-col {
+        width: 72px;
+        white-space: nowrap;
+    }
+
+    .vendors-checkbox {
+        width: 16px;
+        height: 16px;
+        margin: 0 !important;
+        cursor: pointer;
+        accent-color: var(--admin-primary, #11824e);
+        vertical-align: middle;
+    }
+
+    tr.vendors-row-selected > td {
+        background-color: rgba(17, 130, 78, 0.06) !important;
+    }
+
+    .vendors-status-badge {
+        display: inline-block !important;
+        padding: 4px 12px !important;
+        border-radius: 999px !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        line-height: 1.4 !important;
+        white-space: nowrap !important;
+    }
+
+    .vendors-status-active {
+        background: #dff4e7 !important;
+        color: #0a6a3e !important;
+        border: 1px solid rgba(10, 106, 62, 0.28) !important;
+    }
+
+    .vendors-status-pending {
+        background: #fee2e2 !important;
+        color: #b91c1c !important;
+        border: 1px solid rgba(185, 28, 28, 0.28) !important;
+    }
+
+    .vendors-status-disabled {
+        background: #efe4dc !important;
+        color: #78350f !important;
+        border: 1px solid rgba(120, 53, 15, 0.28) !important;
+    }
+
+    .vendors-status-rejected {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+        border: 1px solid rgba(153, 27, 27, 0.35) !important;
+    }
+
+    .vendors-status-clickable {
+        cursor: pointer !important;
+        text-decoration: none !important;
+    }
+
+    .vendors-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 50, 40, 0.45);
+        backdrop-filter: blur(2px);
+        z-index: 2050;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+
+    .vendors-modal-dialog {
+        width: 100%;
+        max-width: 440px;
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14));
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(18, 50, 40, 0.22);
+        overflow: hidden;
+    }
+
+    .vendors-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+    }
+
+    .vendors-modal-body {
+        padding: 18px 20px;
+    }
+
+    .vendors-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12));
+    }
+
+    .vendors-action-menu {
+        min-width: 156px !important;
+        padding: 6px !important;
+        border-radius: 10px !important;
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14)) !important;
+        box-shadow: 0 10px 28px rgba(18, 50, 40, 0.14) !important;
+        text-align: left !important;
+    }
+
+    .vendors-action-menu > li > a {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        padding: 7px 10px !important;
+        border-radius: 6px !important;
+        font-size: 13px !important;
+        font-weight: 500 !important;
+        line-height: 1.3 !important;
+    }
+
+    .vendors-action-menu > li > a:hover {
+        background: #f3f7f4 !important;
+    }
+
+    .vendors-action-menu > li.divider {
+        margin: 4px 0 !important;
+        height: 1px !important;
+        background-color: rgba(33, 79, 60, 0.1) !important;
+    }
+
+    .vendors-table > thead > tr > th,
+    .vendors-table > tbody > tr > td {
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.12)) !important;
+    }
+
+    .vendors-table > thead > tr:first-child > th {
+        border-left: none !important;
+        border-right: none !important;
+    }
+</style>
+
+<div st-pipe="vm.getVendors" st-table="vm.vendors">
+    <div class="vendors-filter-card">
+        <div class="vendors-filter-grid">
+            <div class="vendors-filter-item">
+                <label>{{::vm.translate.get('Name')}}</label>
+                <input class="form-control" st-search="FullName" placeholder="{{::vm.translate.get('Name')}}" />
+            </div>
+            <div class="vendors-filter-item">
+                <label>{{::vm.translate.get('Email')}}</label>
+                <input class="form-control" st-search="Email" placeholder="{{::vm.translate.get('Email')}}" />
+            </div>
+            <div class="vendors-filter-date">
+                <st-date-range predicate="CreatedOn" before="query.before" after="query.after"></st-date-range>
+            </div>
+        </div>
+    </div>
+
+    <div class="vendors-bulk-bar" ng-show="vm.getSelectedVendors().length > 0">
+        <span>Selected: {{vm.getSelectedVendors().length}}</span>
+        <button type="button" class="vendors-bulk-delete-btn" ng-click="vm.bulkDeleteVendors()">
+            <span class="glyphicon glyphicon-trash"></span> Delete ({{vm.getSelectedVendors().length}})
+        </button>
+        <button type="button" class="vendors-bulk-message-btn" ng-click="vm.openSendMessageModal()">
+            <span class="glyphicon glyphicon-envelope"></span> Send Message
+        </button>
+    </div>
+
+    <table class="table table-striped vendors-table">
+        <colgroup>
+            <col style="width: 46px;" />
+            <col style="width: 72px;" />
+            <col />
+            <col />
+            <col />
+            <col style="width: 150px;" />
+            <col style="width: 185px;" />
+            <col style="width: 90px;" />
+        </colgroup>
+        <thead>
+            <tr>
+                <th ng-show="!vm.isLoading" colspan="8">{{vm.tableStateRef.pagination.totalItemCount | number:0}} {{::vm.translate.get('records found')}}</th>
+            </tr>
+            <tr>
+                <th class="vendors-checkbox-col">
+                    <input type="checkbox"
+                           class="vendors-checkbox"
+                           ng-model="vm.selectAll"
+                           ng-change="vm.toggleSelectAll()"
+                           aria-label="Select all vendors on this page" />
+                </th>
+                <th class="vendors-sno-col">{{::vm.translate.get('S.No.')}}</th>
+                <th st-sort="Name" class="sortable">{{::vm.translate.get('Name')}}</th>
+                <th st-sort="Email" class="sortable">{{::vm.translate.get('Email')}}</th>
+                <th>{{::vm.translate.get('Phone')}}</th>
+                <th class="text-center">{{::vm.translate.get('Status')}}</th>
+                <th st-sort="CreatedOn" class="sortable">{{::vm.translate.get('Created On')}}</th>
+                <th>{{::vm.translate.get('Actions')}}</th>
+            </tr>
+        </thead>
     <tbody ng-show="!vm.isLoading">
-        <tr ng-repeat="vendor in vm.vendors">
+        <tr ng-repeat="vendor in vm.vendors" ng-class="{'vendors-row-selected': vendor.selected}">
+            <td class="vendors-checkbox-col">
+                <input type="checkbox"
+                       class="vendors-checkbox"
+                       ng-model="vendor.selected"
+                       ng-change="vm.onRowSelectChange()"
+                       aria-label="Select vendor {{vendor.name}}" />
+            </td>
+            <td class="vendors-sno-col">{{vm.getShowingStart() + $index}}</td>
             <td>
                 <a ui-sref="vendor-credit-dashboard({id: vendor.id})" class="vendor-name-link">{{vendor.name}}</a>
             </td>
-            <td>{{vendor.email}}</td>
-            <td class="text-center"><i ng-attr-class="{{vendor.isActive && 'fa fa-circle' || 'fa fa-circle-o'}}"></i></td>
+            <td>{{vendor.email || '-'}}</td>
+            <td>{{vendor.phoneNumber || '-'}}</td>
+            <td class="text-center">
+                <a ng-if="vendor.status === 'UnderVerification' && vendor.userId"
+                   ui-sref="user-view({id: vendor.userId})"
+                   class="vendors-status-badge vendors-status-pending vendors-status-clickable"
+                   title="Click to open user verification page">
+                    Under Verification
+                </a>
+                <span ng-if="vendor.status !== 'UnderVerification' || !vendor.userId"
+                      class="vendors-status-badge"
+                      ng-class="{
+                          'vendors-status-active': vendor.status === 'Active' || (!vendor.status && vendor.isActive),
+                          'vendors-status-pending': vendor.status === 'UnderVerification',
+                          'vendors-status-rejected': vendor.status === 'Rejected',
+                          'vendors-status-disabled': vendor.status === 'Disabled' || (!vendor.status && !vendor.isActive)
+                      }">
+                    {{vendor.status === 'UnderVerification' ? 'Under Verification' : (vendor.status || (vendor.isActive ? 'Active' : 'Disabled'))}}
+                </span>
+            </td>
             <td>{{vendor.createdOn | date:'medium' }}</td>
             <td class="text-center">
                 <div class="dropdown" style="display:inline-block">
                     <button class="btn btn-default btn-xs dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                         <i class="fa fa-cog"></i> <span class="caret"></span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-right">
-                        <li>
+                    <ul class="dropdown-menu dropdown-menu-right vendors-action-menu">
+                        <li ng-if="vendor.userId">
+                            <a ui-sref="user-view({id: vendor.userId})">
+                                <span class="glyphicon glyphicon-eye-open"></span> View User
+                            </a>
+                        </li>
+                        <li ng-if="vendor.userId">
+                            <a ui-sref="user-edit({id: vendor.userId})">
+                                <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit')}}
+                            </a>
+                        </li>
+                        <li ng-if="!vendor.userId">
                             <a ui-sref="vendor-edit({id: vendor.id})">
                                 <span class="glyphicon glyphicon-pencil"></span> {{::vm.translate.get('Edit')}}
+                            </a>
+                        </li>
+                        <li ng-if="vendor.status !== 'Disabled'">
+                            <a href ng-click="$event.preventDefault(); vm.openDisableModal(vendor)" style="color:#c0392b; font-weight:600;">
+                                <span class="glyphicon glyphicon-ban-circle"></span> Disable
+                            </a>
+                        </li>
+                        <li ng-if="vendor.status === 'Disabled'">
+                            <a href ng-click="$event.preventDefault(); vm.enableVendor(vendor)" style="color:#2563eb; font-weight:600;">
+                                <span class="glyphicon glyphicon-ok-circle"></span> Enable
                             </a>
                         </li>
                         <li role="separator" class="divider"></li>
@@ -69,12 +572,77 @@
     </tbody>
     <tbody ng-show="vm.isLoading">
         <tr>
-            <td colspan="5" class="text-center">Loading ... </td>
+            <td colspan="8" class="text-center">Loading ... </td>
         </tr>
     </tbody>
     <tfoot>
         <tr>
-            <td class="text-center" st-pagination="" st-items-by-page="50" st-displayed-pages="10" colspan="5"></td>
+            <td colspan="8" style="padding: 0; border-radius: 0 0 var(--admin-radius-md, 18px) var(--admin-radius-md, 18px); overflow: hidden;">
+                <div class="vendors-pagination-bar">
+                    <div class="vendors-pagination-info">
+                        <span>Showing {{vm.getShowingStart()}} to {{vm.getShowingEnd()}} of {{vm.totalItems}} rows</span>
+                        <select class="vendors-page-size-select"
+                                ng-model="vm.pageSize"
+                                ng-options="size for size in vm.pageSizeOptions"
+                                ng-change="vm.onPageSizeChange()">
+                        </select>
+                        <span>rows per page</span>
+                    </div>
+                    <div class="vendors-pagination-controls">
+                        <button type="button"
+                                class="vendors-page-btn"
+                                ng-disabled="vm.currentPage <= 1 || vm.isLoading"
+                                ng-click="vm.goToPage(vm.currentPage - 1)"
+                                aria-label="Previous page">&lsaquo;</button>
+                        <span ng-repeat="item in vm.paginationPages track by $index">
+                            <span class="vendors-page-ellipsis" ng-if="item === '...'">...</span>
+                            <button type="button"
+                                    class="vendors-page-btn"
+                                    ng-if="item !== '...'"
+                                    ng-class="{'active': item === vm.currentPage}"
+                                    ng-disabled="vm.isLoading"
+                                    ng-click="vm.goToPage(item)">{{item}}</button>
+                        </span>
+                        <button type="button"
+                                class="vendors-page-btn"
+                                ng-disabled="vm.currentPage >= vm.totalPages || vm.isLoading"
+                                ng-click="vm.goToPage(vm.currentPage + 1)"
+                                aria-label="Next page">&rsaquo;</button>
+                    </div>
+                </div>
+            </td>
         </tr>
     </tfoot>
-</table>
+    </table>
+</div>
+
+<send-message-modal is-open="vm.isMessageModalOpen"
+                    recipients="vm.messageRecipients"
+                    on-sent="vm.onMessagesSent()">
+</send-message-modal>
+
+<div class="vendors-modal-backdrop" ng-if="vm.isDisableModalOpen" ng-click="vm.closeDisableModal()">
+    <div class="vendors-modal-dialog" ng-click="$event.stopPropagation()">
+        <div class="vendors-modal-header">
+            <h3 style="margin:0; font-size:17px; font-weight:700;">Disable Vendor</h3>
+            <button type="button" class="close" ng-click="vm.closeDisableModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="vendors-modal-body">
+            <p style="margin-bottom:12px; color: var(--admin-text, #163127);">
+                Disable <strong>{{vm.vendorToDisable.name}}</strong> for how many days?
+            </p>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="5" /> 5 Days</label></div>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="10" /> 10 Days</label></div>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="15" /> 15 Days</label></div>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="30" /> 1 Month (30 Days)</label></div>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="60" /> 2 Months (60 Days)</label></div>
+            <div class="radio"><label><input type="radio" ng-model="vm.disableDuration" value="indefinite" /> Till I click Enable</label></div>
+        </div>
+        <div class="vendors-modal-footer">
+            <button type="button" class="btn btn-default" ng-disabled="vm.isUpdatingStatus" ng-click="vm.closeDisableModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" ng-disabled="vm.isUpdatingStatus" ng-click="vm.confirmDisableVendor()">
+                {{vm.isUpdatingStatus ? 'Disabling...' : 'Disable'}}
+            </button>
+        </div>
+    </div>
+</div>

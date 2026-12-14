@@ -47,7 +47,7 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             try
             {
                 var vendors = await _vendorRepository.Query()
-                    .Where(x => request.VendorIds.Contains(x.Id))
+                    .Where(x => request.VendorIds.Contains(x.Id) && !x.IsDeleted && x.IsActive && x.Status == "Active")
                     .ToListAsync();
 
                 if (!vendors.Any())
@@ -103,7 +103,7 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             try
             {
                 var vendor = await _vendorRepository.Query()
-                    .FirstOrDefaultAsync(x => x.Id == vendorId);
+                    .FirstOrDefaultAsync(x => x.Id == vendorId && !x.IsDeleted && x.IsActive && x.Status == "Active");
 
                 if (vendor == null)
                 {
@@ -158,6 +158,7 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             try
             {
                 var vendors = await _vendorRepository.Query()
+                    .Where(x => !x.IsDeleted && x.IsActive && x.Status == "Active")
                     .OrderByDescending(x => x.CreatedOn)
                     .Take(limit ?? 10)
                     .ToListAsync();

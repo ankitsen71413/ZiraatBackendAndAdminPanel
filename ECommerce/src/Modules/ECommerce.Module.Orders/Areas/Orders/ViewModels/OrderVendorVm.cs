@@ -10,6 +10,10 @@ namespace ECommerce.Module.Orders.Areas.Orders.ViewModels
 
         public string ShopName { get; set; }
 
+        public string Status { get; set; }
+
+        public bool IsDisabled { get; set; }
+
         public OrderVendorAddressVm Address { get; set; }
     }
 
