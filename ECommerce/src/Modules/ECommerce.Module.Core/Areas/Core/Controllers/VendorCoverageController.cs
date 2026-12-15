@@ -105,12 +105,7 @@ END");
             var (vendorId, authError) = await ResolveAuthenticatedVendorId();
             if (authError != null) return authError;
 
-            var result = await CreateCoveragePointForVendorAsync(vendorId, model);
-            if (result is OkObjectResult)
-            {
-                await _verificationResetService.ResetByVendorIdAsync(vendorId);
-            }
-            return result;
+            return await CreateCoveragePointForVendorAsync(vendorId, model);
         }
 
         [Authorize(Roles = "admin")]
@@ -126,12 +121,7 @@ END");
             var (vendorId, authError) = await ResolveAuthenticatedVendorId();
             if (authError != null) return authError;
 
-            var result = await UpdateCoveragePointForVendorAsync(vendorId, id, model);
-            if (result is OkObjectResult)
-            {
-                await _verificationResetService.ResetByVendorIdAsync(vendorId);
-            }
-            return result;
+            return await UpdateCoveragePointForVendorAsync(vendorId, id, model);
         }
 
         [Authorize(Roles = "admin")]
@@ -147,12 +137,7 @@ END");
             var (vendorId, authError) = await ResolveAuthenticatedVendorId();
             if (authError != null) return authError;
 
-            var result = await UpdateCoveragePointStatusForVendorAsync(vendorId, id, model);
-            if (result is OkObjectResult)
-            {
-                await _verificationResetService.ResetByVendorIdAsync(vendorId);
-            }
-            return result;
+            return await UpdateCoveragePointStatusForVendorAsync(vendorId, id, model);
         }
 
         [Authorize(Roles = "admin")]
@@ -168,12 +153,7 @@ END");
             var (vendorId, authError) = await ResolveAuthenticatedVendorId();
             if (authError != null) return authError;
 
-            var result = await DeleteCoveragePointForVendorAsync(vendorId, id);
-            if (result is OkObjectResult)
-            {
-                await _verificationResetService.ResetByVendorIdAsync(vendorId);
-            }
-            return result;
+            return await DeleteCoveragePointForVendorAsync(vendorId, id);
         }
 
         [Authorize(Roles = "admin")]

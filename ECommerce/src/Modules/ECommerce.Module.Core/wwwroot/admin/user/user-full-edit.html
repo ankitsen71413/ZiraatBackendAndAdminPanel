@@ -132,8 +132,8 @@
 
         <div class="uv-grid">
             <div>
-                <label class="uv-field-label">Full Name</label>
-                <input type="text" class="form-control" ng-model="vm.form.user.fullName" />
+                <label class="uv-field-label">Full Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.user.fullName" required />
             </div>
             <div>
                 <label class="uv-field-label">Phone Number</label>
@@ -141,7 +141,7 @@
             </div>
             <div>
                 <label class="uv-field-label">Email</label>
-                <input type="email" class="form-control" ng-model="vm.form.user.email" />
+                <input type="email" class="form-control" ng-model="vm.form.user.email" placeholder="-" />
             </div>
             <div>
                 <label class="uv-field-label">Age</label>
@@ -154,12 +154,6 @@
                     <option value="male">Male</option>
                     <option value="female">Female</option>
                     <option value="other">Other</option>
-                </select>
-            </div>
-            <div>
-                <label class="uv-field-label">Manager of Vendor</label>
-                <select class="form-control" ng-model="vm.form.user.vendorId" ng-options="v.id as v.name for v in vm.vendors">
-                    <option value="">Not Vendor</option>
                 </select>
             </div>
         </div>
@@ -189,26 +183,18 @@
     </div>
 
     <!-- Shop & Business Details -->
-    <div class="uv-card">
+    <div class="uv-card" ng-show="vm.hasSection.business">
         <div class="uv-card-title">
             <span>Shop &amp; Business Details</span>
         </div>
         <div class="uv-grid">
-            <div ng-if="vm.form.user.vendorId">
-                <label class="uv-field-label">Vendor Status</label>
-                <select class="form-control" ng-model="vm.form.vendor.status" ng-options="s for s in vm.statusOptions"></select>
-            </div>
-            <div ng-if="vm.form.user.vendorId && vm.form.vendor.status === 'Rejected'">
-                <label class="uv-field-label">Rejection Reason</label>
-                <input type="text" class="form-control" ng-model="vm.form.vendor.rejectionReason" />
+            <div>
+                <label class="uv-field-label">Shop Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.business.shopName" ng-required="vm.hasSection.business" />
             </div>
             <div>
-                <label class="uv-field-label">Shop Name</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.shopName" />
-            </div>
-            <div>
-                <label class="uv-field-label">Owner Name</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.ownerName" />
+                <label class="uv-field-label">Owner Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.business.ownerName" ng-required="vm.hasSection.business" />
             </div>
             <div>
                 <label class="uv-field-label">Primary Contact</label>
@@ -220,33 +206,50 @@
             </div>
             <div>
                 <label class="uv-field-label">Business Email</label>
-                <input type="email" class="form-control" ng-model="vm.form.business.email" />
+                <input type="email" class="form-control" ng-model="vm.form.business.email" placeholder="-" />
             </div>
             <div>
-                <label class="uv-field-label">Village</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.village" />
+                <label class="uv-field-label">Address <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.business.village" ng-required="vm.hasSection.business" />
             </div>
             <div>
-                <label class="uv-field-label">Tehsil</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.tehsil" />
+                <label class="uv-field-label">State <span class="text-danger">*</span></label>
+                <select class="form-control"
+                        ng-model="vm.form.business.state"
+                        ng-options="s for s in vm.locationOptions.states"
+                        ng-change="vm.onStateChange()"
+                        ng-required="vm.hasSection.business">
+                    <option value="">Select State/UT</option>
+                </select>
             </div>
             <div>
-                <label class="uv-field-label">District</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.district" />
+                <label class="uv-field-label">District <span class="text-danger">*</span></label>
+                <select class="form-control"
+                        ng-model="vm.form.business.district"
+                        ng-options="d for d in vm.locationOptions.districts"
+                        ng-change="vm.onDistrictChange()"
+                        ng-required="vm.hasSection.business">
+                    <option value="">Select District</option>
+                </select>
             </div>
             <div>
-                <label class="uv-field-label">State</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.state" />
+                <label class="uv-field-label">Tehsil <span class="text-danger">*</span></label>
+                <select class="form-control"
+                        ng-model="vm.form.business.tehsil"
+                        ng-options="t for t in vm.locationOptions.tehsils"
+                        ng-required="vm.hasSection.business">
+                    <option value="">Select Tehsil</option>
+                </select>
             </div>
             <div>
-                <label class="uv-field-label">Pincode</label>
-                <input type="text" class="form-control" ng-model="vm.form.business.pincode" />
+                <label class="uv-field-label">Pincode <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.business.pincode" ng-required="vm.hasSection.business" />
             </div>
         </div>
     </div>
 
     <!-- Licences & Compliance -->
-    <div class="uv-card">
+    <div class="uv-card" ng-show="vm.hasSection.licensing">
         <div class="uv-card-title">
             <span>Licences &amp; Compliance</span>
             <button type="button" class="btn btn-default btn-xs" ng-click="vm.addLicense()">
@@ -267,20 +270,20 @@
             <table class="table table-bordered table-striped" style="margin-bottom:0;">
                 <thead>
                     <tr>
-                        <th>Type</th>
-                        <th>Licence Number</th>
-                        <th>Start Date</th>
-                        <th>Expiry Date</th>
-                        <th>Documents</th>
+                        <th>Type <span class="text-danger">*</span></th>
+                        <th>Licence Number <span class="text-danger">*</span></th>
+                        <th>Start Date <span class="text-danger">*</span></th>
+                        <th>Expiry Date <span class="text-danger">*</span></th>
+                        <th>Documents <span class="text-danger">*</span></th>
                         <th style="width:70px;">Remove</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr ng-repeat="lic in vm.form.licensing.licenses">
-                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseType" placeholder="e.g. FERTILIZER" /></td>
-                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseNumber" /></td>
-                        <td><input type="date" class="form-control input-sm" ng-model="lic.startDate" /></td>
-                        <td><input type="date" class="form-control input-sm" ng-model="lic.expiryDate" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseType" placeholder="e.g. FERTILIZER" ng-required="vm.hasSection.licensing" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="lic.licenseNumber" ng-required="vm.hasSection.licensing" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.startDate" ng-required="vm.hasSection.licensing" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.expiryDate" ng-required="vm.hasSection.licensing" /></td>
                         <td>
                             <div style="margin-bottom: 6px;">
                                 <a ng-if="lic.licenseDocument && lic.licenseDocument.fileUrl"
@@ -318,22 +321,22 @@
     </div>
 
     <!-- Operations Details -->
-    <div class="uv-card">
+    <div class="uv-card" ng-show="vm.hasSection.operational">
         <div class="uv-card-title">
             <span>Operations Details</span>
         </div>
         <div class="uv-grid">
             <div>
-                <label class="uv-field-label">Years in Business</label>
-                <input type="number" class="form-control" ng-model="vm.form.operational.yearsInBusiness" />
+                <label class="uv-field-label">Years in Business <span class="text-danger">*</span></label>
+                <input type="number" min="1" class="form-control" ng-model="vm.form.operational.yearsInBusiness" ng-required="vm.hasSection.operational" />
             </div>
             <div>
                 <label class="uv-field-label">Avg Monthly Sales Volume</label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.avgMonthlySalesVolume" />
             </div>
             <div>
-                <label class="uv-field-label">Service Areas (comma separated)</label>
-                <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" />
+                <label class="uv-field-label">Service Areas (comma separated) <span class="text-danger" ng-if="vm.form.operational.deliveryServiceAvailable">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" ng-required="vm.hasSection.operational && vm.form.operational.deliveryServiceAvailable" />
             </div>
             <div>
                 <label class="uv-field-label">Company Tie-ups (comma separated)</label>
@@ -348,7 +351,7 @@
     </div>
 
     <!-- Financial & Bank Details -->
-    <div class="uv-card">
+    <div class="uv-card" ng-show="vm.hasSection.financial">
         <div class="uv-card-title">
             <span>Financial &amp; Bank Details</span>
             <button type="button" class="btn btn-default btn-xs" ng-click="vm.addBank()">
@@ -364,10 +367,10 @@
             <table class="table table-bordered table-striped" style="margin-bottom:0;">
                 <thead>
                     <tr>
-                        <th>Bank Name</th>
-                        <th>Account Holder</th>
-                        <th>Account Number</th>
-                        <th>IFSC</th>
+                        <th>Bank Name <span class="text-danger">*</span></th>
+                        <th>Account Holder <span class="text-danger">*</span></th>
+                        <th>Account Number <span class="text-danger">*</span></th>
+                        <th>IFSC <span class="text-danger">*</span></th>
                         <th>Branch</th>
                         <th>Active</th>
                         <th style="width:70px;">Remove</th>
@@ -375,10 +378,10 @@
                 </thead>
                 <tbody>
                     <tr ng-repeat="bank in vm.form.financial.bankDetails">
-                        <td><input type="text" class="form-control input-sm" ng-model="bank.bankName" /></td>
-                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountHolderName" /></td>
-                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountNumber" /></td>
-                        <td><input type="text" class="form-control input-sm" ng-model="bank.ifscCode" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.bankName" ng-required="vm.hasSection.financial" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountHolderName" ng-required="vm.hasSection.financial" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.accountNumber" ng-required="vm.hasSection.financial" /></td>
+                        <td><input type="text" class="form-control input-sm" ng-model="bank.ifscCode" ng-required="vm.hasSection.financial" /></td>
                         <td><input type="text" class="form-control input-sm" ng-model="bank.branchName" /></td>
                         <td class="text-center"><input type="checkbox" ng-model="bank.isActive" /></td>
                         <td class="text-center">
@@ -393,7 +396,7 @@
     </div>
 
     <!-- Support Services -->
-    <div class="uv-card">
+    <div class="uv-card" ng-show="vm.hasSection.support">
         <div class="uv-card-title">
             <span>Support Services</span>
         </div>
@@ -404,16 +407,16 @@
         </div>
         <div class="uv-grid">
             <div>
-                <label class="uv-field-label">Field Staff Count</label>
-                <input type="number" class="form-control" ng-model="vm.form.support.fieldStaffCount" />
+                <label class="uv-field-label">Field Staff Count <span class="text-danger" ng-if="vm.form.support.fieldStaffAvailable">*</span></label>
+                <input type="number" min="0" class="form-control" ng-model="vm.form.support.fieldStaffCount" ng-required="vm.hasSection.support && vm.form.support.fieldStaffAvailable" />
             </div>
             <div>
-                <label class="uv-field-label">Delivery Range (sq km)</label>
-                <input type="number" class="form-control" ng-model="vm.form.support.deliveryRange" />
+                <label class="uv-field-label">Delivery Range (sq km) <span class="text-danger">*</span></label>
+                <input type="number" min="1" class="form-control" ng-model="vm.form.support.deliveryRange" ng-required="vm.hasSection.support" />
             </div>
             <div>
-                <label class="uv-field-label">After-Sales Service</label>
-                <input type="text" class="form-control" ng-model="vm.form.support.afterSalesService" />
+                <label class="uv-field-label">After-Sales Service <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.support.afterSalesService" ng-required="vm.hasSection.support" />
             </div>
         </div>
     </div>

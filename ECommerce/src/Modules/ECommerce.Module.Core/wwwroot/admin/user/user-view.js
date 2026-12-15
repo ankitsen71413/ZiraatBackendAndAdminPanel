@@ -31,6 +31,17 @@
             }).join('');
         };
 
+        vm.formatEmail = function formatEmail(primary, secondary) {
+            var list = [primary, secondary];
+            for (var i = 0; i < list.length; i++) {
+                var val = list[i] ? String(list[i]).trim() : '';
+                if (val && !/@code?trix\.com$/i.test(val)) {
+                    return val;
+                }
+            }
+            return '-';
+        };
+
         vm.formatAddress = function formatAddress(b) {
             if (!b) {
                 return '-';

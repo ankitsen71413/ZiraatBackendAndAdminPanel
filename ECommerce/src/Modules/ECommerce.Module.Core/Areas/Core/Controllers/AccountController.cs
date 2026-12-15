@@ -233,6 +233,13 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
         /// </summary>
         /// <param name="model">ForgotPasswordViewModel containing phone number</param>
         /// <returns>Success response indicating OTP was sent</returns>
+        private static string NormalizeLast10Digits(string phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone)) return string.Empty;
+            var digits = new string(phone.Where(char.IsDigit).ToArray());
+            return digits.Length > 10 ? digits.Substring(digits.Length - 10) : digits;
+        }
+
         [HttpPost]
         [AllowAnonymous]
         [Route("ForgotPassword")]
@@ -255,15 +262,22 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return BadRequest(new { error = "Invalid account role." });
             }
 
+            var rawPhone = model.PhoneNumber.Trim();
+            var normalizedPhone = NormalizeLast10Digits(rawPhone);
+            var plus91Phone = string.IsNullOrEmpty(normalizedPhone) ? rawPhone : "+91" + normalizedPhone;
+
             // Find user by phone number (scoped by role when provided)
             var matchedUsers = await RoleScopedAccountHelper
-                .FilterByRole(_userManager.Users.Where(u => !u.IsDeleted && u.PhoneNumber == model.PhoneNumber), targetRole)
+                .FilterByRole(
+                    _userManager.Users.Where(u => !u.IsDeleted &&
+                        (u.PhoneNumber == rawPhone ||
+                         (!string.IsNullOrEmpty(normalizedPhone) && (u.PhoneNumber == normalizedPhone || u.PhoneNumber == plus91Phone || u.PhoneNumber.EndsWith(normalizedPhone))))),
+                    targetRole)
                 .Take(2)
                 .ToListAsync();
             if (matchedUsers.Count == 0)
             {
-                // Don't reveal that the user does not exist
-                return BadRequest(new { success = true, message = "Unregistered phone number." });
+                return BadRequest(new { success = false, error = "Unregistered phone number." });
             }
             if (matchedUsers.Count > 1)
             {
@@ -272,11 +286,11 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             var user = matchedUsers[0];
 
             // Send OTP via OtpVerificationService
-            var otpResult = await _otpVerificationService.SendOtpAsync(model.PhoneNumber);
+            var otpResult = await _otpVerificationService.SendOtpAsync(normalizedPhone);
             if (string.IsNullOrWhiteSpace(otpResult))
             {
                 _logger.LogError($"Failed to send OTP to {model.PhoneNumber}");
-                return Ok(new { success = true, message = "Failed to send OTP to this number" });
+                return StatusCode(StatusCodes.Status502BadGateway, new { success = false, error = "Failed to send OTP to this number. Please try again." });
             }
 
             _logger.LogInformation($"OTP sent successfully to {model.PhoneNumber} for password reset");
@@ -311,8 +325,8 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return BadRequest(new { error = "Phone number, OTP, and new password are required." });
             }
 
-            // Verify OTP
-            var otpVerificationResult = _otpVerificationService.VerifyOtp(model.PhoneNumber, model.Otp);
+            // Validate OTP without consuming yet so password policy failures don't burn the OTP
+            var otpVerificationResult = _otpVerificationService.VerifyOtp(model.PhoneNumber, model.Otp, consumeOnSuccess: false);
             if (otpVerificationResult != "OTP verified successfully")
             {
                 return BadRequest(new { error = otpVerificationResult });
@@ -323,9 +337,17 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return BadRequest(new { error = "Invalid account role." });
             }
 
+            var rawPhone = model.PhoneNumber.Trim();
+            var normalizedPhone = NormalizeLast10Digits(rawPhone);
+            var plus91Phone = string.IsNullOrEmpty(normalizedPhone) ? rawPhone : "+91" + normalizedPhone;
+
             // Find user by phone number (scoped by role when provided)
             var matchedUsers = await RoleScopedAccountHelper
-                .FilterByRole(_userManager.Users.Where(u => !u.IsDeleted && u.PhoneNumber == model.PhoneNumber), targetRole)
+                .FilterByRole(
+                    _userManager.Users.Where(u => !u.IsDeleted &&
+                        (u.PhoneNumber == rawPhone ||
+                         (!string.IsNullOrEmpty(normalizedPhone) && (u.PhoneNumber == normalizedPhone || u.PhoneNumber == plus91Phone || u.PhoneNumber.EndsWith(normalizedPhone))))),
+                    targetRole)
                 .Take(2)
                 .ToListAsync();
             if (matchedUsers.Count == 0)
@@ -338,6 +360,11 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             }
             var user = matchedUsers[0];
 
+            if (string.IsNullOrEmpty(user.SecurityStamp))
+            {
+                await _userManager.UpdateSecurityStampAsync(user);
+            }
+
             // Generate password reset token
             var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
 
@@ -345,12 +372,14 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             var result = await _userManager.ResetPasswordAsync(user, resetToken, model.NewPassword);
             if (result.Succeeded)
             {
+                _otpVerificationService.ConsumeOtp(model.PhoneNumber);
                 _logger.LogInformation($"Password reset successfully for user {user.Email}");
                 return Ok(new { success = true, message = "Your password has been reset successfully. Please log in with your new password." });
             }
 
             AddErrors(result);
-            return BadRequest(new { error = "Failed to reset password.", errors = ModelState });
+            var identityError = string.Join(" ", result.Errors.Select(e => e.Description));
+            return BadRequest(new { error = string.IsNullOrWhiteSpace(identityError) ? "Failed to reset password." : identityError, errors = ModelState });
         }
 
         // GET: /Account/ResetPassword

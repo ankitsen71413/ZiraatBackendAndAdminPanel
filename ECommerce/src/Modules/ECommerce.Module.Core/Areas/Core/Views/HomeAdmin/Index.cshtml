@@ -69,6 +69,73 @@ Config.GetValue<string>("Global.DefaultCultureUI");
     <script>
             window.Global_AssetVersion = "@Config["Global.AssetVersion"]";
             window.Global_EnableCultures = [@Html.Raw(string.Join(",", cultures))];
+            window.Global_GoogleMapsApiKey = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Environment.GetEnvironmentVariable("GOOGLE_MAPS_API_KEY") ?? Config["GOOGLE_MAPS_API_KEY"] ?? Config["GoogleMaps:ApiKey"] ?? ""));
+            window.ZiraatAdminMaps = (function () {
+                var apiKey = (window.Global_GoogleMapsApiKey || '').trim();
+                var loadPromise = null;
+                var failed = false;
+                var listeners = [];
+                function notifyFailure() {
+                    failed = true;
+                    listeners.forEach(function (cb) { try { cb(); } catch (e) {} });
+                }
+                var prevAuthFail = window.gm_authFailure;
+                window.gm_authFailure = function () {
+                    notifyFailure();
+                    if (typeof prevAuthFail === 'function') {
+                        prevAuthFail.apply(this, arguments);
+                    }
+                };
+                return {
+                    hasKey: function () { return !!apiKey; },
+                    isAvailable: function () {
+                        return !!apiKey && !failed && !!(window.google && window.google.maps && window.google.maps.Map);
+                    },
+                    markFailed: notifyFailure,
+                    onFailure: function (cb) {
+                        listeners.push(cb);
+                        return function () {
+                            listeners = listeners.filter(function (fn) { return fn !== cb; });
+                        };
+                    },
+                    loadGoogleMaps: function () {
+                        if (!apiKey || failed) {
+                            return Promise.resolve(false);
+                        }
+                        if (window.google && window.google.maps && window.google.maps.Map) {
+                            return Promise.resolve(true);
+                        }
+                        if (loadPromise) {
+                            return loadPromise;
+                        }
+                        loadPromise = new Promise(function (resolve) {
+                            var script = document.createElement('script');
+                            script.async = true;
+                            script.defer = true;
+                            script.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey) + '&libraries=places';
+                            var timer = window.setTimeout(function () {
+                                if (!(window.google && window.google.maps && window.google.maps.Map)) {
+                                    notifyFailure();
+                                    resolve(false);
+                                }
+                            }, 7000);
+                            script.onload = function () {
+                                window.clearTimeout(timer);
+                                var ok = !failed && !!(window.google && window.google.maps && window.google.maps.Map);
+                                if (!ok) notifyFailure();
+                                resolve(ok);
+                            };
+                            script.onerror = function () {
+                                window.clearTimeout(timer);
+                                notifyFailure();
+                                resolve(false);
+                            };
+                            document.head.appendChild(script);
+                        });
+                        return loadPromise;
+                    }
+                };
+            })();
     </script>
     <script simpl-append-version="true" src="~/lib/jquery/jquery.js"></script>
     <script simpl-append-version="true" src="~/lib/bootstrap/dist/js/bootstrap.js"></script>
@@ -117,7 +184,13 @@ Config.GetValue<string>("Global.DefaultCultureUI");
             <text>'@angularModule',</text>
         }
         'simplAdmin.dashboard'
-        ]);
+        ]).run(['$rootScope', '$window', function ($rootScope, $window) {
+            $rootScope.$on('$stateChangeSuccess', function () {
+                $window.scrollTo(0, 0);
+                document.documentElement.scrollTop = 0;
+                document.body.scrollTop = 0;
+            });
+        }]);
     </script>
     <script simpl-append-version="true" src="~/_content/ECommerce.Module.Core/admin/admin-app-config.js"></script>
     <script simpl-append-version="true" src="~/_content/ECommerce.Module.Core/admin/common/common.js"></script>

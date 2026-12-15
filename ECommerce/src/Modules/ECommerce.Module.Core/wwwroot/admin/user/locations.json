@@ -1,0 +1,149 @@
+{
+  "Jammu and Kashmir": {
+    "Ganderbal": [
+      "Kangan",
+      "Ganderbal",
+      "Gund",
+      "Tullamulla",
+      "Wakoora",
+      "Lar"
+    ],
+    "Samba": ["Samba"],
+    "Reasi": [
+      "Reasi",
+      "Katra",
+      "Pouni",
+      "Bhomag",
+      "Chassana",
+      "Arnas",
+      "Thuroo",
+      "Thakrakote",
+      "Mahore"
+    ],
+    "Kupwara": ["Kupwara", "Handwara", "Karnah"],
+    "Ramban": [
+      "Banihal",
+      "Ramban",
+      "Khari",
+      "Rajgarh",
+      "Batote",
+      "Gool",
+      "Pogal Paristan (Ukhral)",
+      "Ramsoo"
+    ],
+    "Bandipora": [
+      "Bandipora",
+      "Sumbal Sonawari",
+      "Ajas",
+      "Hajin",
+      "Aloosa",
+      "Gurez",
+      "Tulail"
+    ],
+    "Baramullah": [
+      "Gurez",
+      "Sonawari",
+      "Sopore",
+      "Pattan",
+      "Baramula",
+      "Uri",
+      "Gulmarg"
+    ],
+    "Srinagar": [
+      "Central Shalteng",
+      "Channapora",
+      "Natipora",
+      "Eidgah",
+      "Khanyar",
+      "Pantha Chowk",
+      "Srinagar North",
+      "Srinagar South"
+    ],
+
+    "Budgam": [
+      "Beerwah",
+      "Badgam",
+      "Chadura",
+      "Khansahib",
+      "Khag",
+      "Charisharief",
+      "B.K. Pora",
+      "Narbal",
+      "Magam"
+    ],
+    "Pulwama": [
+      "Pampore",
+      "Tral",
+      "Pulwama",
+      "Shopian",
+      "Litter",
+      "Awantipora",
+      "Rajpora",
+      "Aripal",
+      "Kakapora",
+      "Shahoora Litter"
+    ],
+    "Anantnag": [
+      "Pahalgam",
+      "Bijbehara",
+      "Anantnag",
+      "Kulgam",
+      "Duru",
+      "Shahabad"
+    ],
+    "Doda": [
+      "Banihal",
+      "Ramban",
+      "Doda",
+      "Kishtwar",
+      "Thathri",
+      "Bhalessa (Gandoh)",
+      "Bhaderwah",
+      "Gool"
+    ],
+    "Udhampur": ["Gool Gulab Garh", "Reasi", "Udhampur", "Chenani", "Ramnagar"],
+    "Poonch": ["Haveli", "Mendhar", "Surankote"],
+    "Rajouri": [
+      "Thanamandi",
+      "Rajauri",
+      "Budhal",
+      "Kalakote",
+      "Nowshehra",
+      "Sunderbani"
+    ],
+    "Jammu": [
+      "Akhnoor",
+      "Jammu",
+      "Ranbirsinghpora",
+      "Bishna",
+      "Samba",
+      "Jammu Khas",
+      "Jammu North",
+      "Jammu West",
+      "Bahu",
+      "Trikuta Nagar",
+      "Gadi Ghar",
+      "RS Pura"
+    ],
+    "Kathua": ["Billawar", "Bashohli", "Kathua", "Hiranagar"],
+    "Kulgam": ["Damhal Hanjipora", "Kulgam"],
+    "Shopian": ["Keegam", "Shopian", "Chitragam"],
+    "Kishtwar": [
+      "Kishtwar",
+      "Paddar",
+      "Chattroo",
+      "Marwah",
+      "Warwan",
+      "Dachhan",
+      "Drabshalla",
+      "Nagseni",
+      "Bonjwah",
+      "Machail",
+      "Mughal Maidan"
+    ]
+  },
+  "Ladakh": {
+    "Leh": ["Leh"],
+    "Kargil": ["Kargil", "Zanskar"]
+  }
+}

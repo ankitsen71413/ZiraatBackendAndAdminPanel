@@ -177,12 +177,22 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
 
             var hasBusiness = await _businessRepository.Query()
                 .AsNoTracking()
-                .AnyAsync(x => x.UserId == currentUser.Id);
+                .AnyAsync(x => x.UserId == currentUser.Id
+                    && !string.IsNullOrWhiteSpace(x.ShopName)
+                    && !string.IsNullOrWhiteSpace(x.OwnerName)
+                    && !string.IsNullOrWhiteSpace(x.Village)
+                    && !string.IsNullOrWhiteSpace(x.Tehsil)
+                    && !string.IsNullOrWhiteSpace(x.District)
+                    && !string.IsNullOrWhiteSpace(x.State)
+                    && !string.IsNullOrWhiteSpace(x.Pincode));
             if (!hasBusiness) missingSections.Add("business");
 
             var hasLicence = await _licensingRepository.Query()
                 .AsNoTracking()
-                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id
+                    && (!string.IsNullOrWhiteSpace(x.GSTNumber)
+                        || !string.IsNullOrWhiteSpace(x.PANNumber)
+                        || x.Licenses.Any(l => !string.IsNullOrWhiteSpace(l.LicenseType) && !string.IsNullOrWhiteSpace(l.LicenseNumber))));
             if (!hasLicence) missingSections.Add("licence");
 
             var hasProducts = await _productPortfolioRepository.Query()
@@ -192,7 +202,8 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
 
             var hasOperations = await _operationalRepository.Query()
                 .AsNoTracking()
-                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id
+                    && x.YearsInBusiness.HasValue && x.YearsInBusiness.Value > 0);
             if (!hasOperations) missingSections.Add("operations");
 
             var hasFinancial = await _financialRepository.Query()
@@ -202,31 +213,16 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
 
             var hasSupport = await _supportRepository.Query()
                 .AsNoTracking()
-                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id
+                    && x.DeliveryRange.HasValue && x.DeliveryRange.Value > 0
+                    && !string.IsNullOrWhiteSpace(x.AfterSalesService));
             if (!hasSupport) missingSections.Add("support");
-
-            bool hasCoverageArea = false;
-            try
-            {
-                hasCoverageArea = await _coverageRepository.Query()
-                    .AsNoTracking()
-                    .AnyAsync(x => x.VendorId == vendor.Id);
-            }
-            catch
-            {
-                hasCoverageArea = false;
-            }
-            if (!hasCoverageArea) missingSections.Add("coverage");
 
             if (missingSections.Count > 0)
             {
-                var errorMessage = missingSections.Count == 1 && missingSections[0] == "coverage"
-                    ? "Please set your coverage area first before submitting for verification."
-                    : "Please complete all mandatory profile sections (including Coverage Area) before submitting for verification.";
-
                 return BadRequest(new
                 {
-                    error = errorMessage,
+                    error = "Please complete all mandatory profile sections before submitting for verification.",
                     missingSections
                 });
             }

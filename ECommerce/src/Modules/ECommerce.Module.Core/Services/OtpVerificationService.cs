@@ -25,6 +25,8 @@ namespace ECommerce.Module.Core.Services
         // OTP-specific methods (use phone number instead of profile id)
         Task<string> SendOtpAsync(string mobileNumber);
         string VerifyOtp(string mobileNumber, string otp);
+        string VerifyOtp(string mobileNumber, string otp, bool consumeOnSuccess);
+        void ConsumeOtp(string mobileNumber);
     }
 
     public class OtpVerificationService : IOtpVerificationService
@@ -156,47 +158,90 @@ namespace ECommerce.Module.Core.Services
             return rnd.Next(100000, 999999).ToString();
         }
 
+        private static string NormalizePhoneKey(string mobileNumber)
+        {
+            if (string.IsNullOrWhiteSpace(mobileNumber))
+            {
+                return string.Empty;
+            }
+            var digits = new string(mobileNumber.Where(char.IsDigit).ToArray());
+            return digits.Length > 10 ? digits.Substring(digits.Length - 10) : digits;
+        }
+
         public async Task<string> SendOtpAsync(string mobileNumber)
         {
+            var key = NormalizePhoneKey(mobileNumber);
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
             string otp = GenerateOtp();
             DateTime expiry = DateTime.Now.AddMinutes(_settings.OtpExpiryMinutes);
 
-            _otpStore[mobileNumber] = (otp, expiry);
+            _otpStore[key] = (otp, expiry);
 
             var url = _settings.Url;
             var payload = new StringContent(
-                $"route={_settings.Route}&sender_id={_settings.SenderId}&message={_settings.MessageTemplateId}&variables_values={otp}&flash={_settings.Flash}&numbers={mobileNumber}",
+                $"route={_settings.Route}&sender_id={_settings.SenderId}&message={_settings.MessageTemplateId}&variables_values={otp}&flash={_settings.Flash}&numbers={Uri.EscapeDataString(key)}",
                 Encoding.UTF8,
                 "application/x-www-form-urlencoded"
             );
 
-            _client.DefaultRequestHeaders.Clear();
-            _client.DefaultRequestHeaders.Add("authorization", _settings.ApiKey);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = payload };
+            if (!string.IsNullOrWhiteSpace(_settings.ApiKey))
+            {
+                request.Headers.TryAddWithoutValidation("authorization", _settings.ApiKey);
+            }
 
-            HttpResponseMessage response = await _client.PostAsync(url, payload);
-            return await response.Content.ReadAsStringAsync();
+            HttpResponseMessage response = await _client.SendAsync(request);
+            var content = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                _otpStore.TryRemove(key, out _);
+                return null;
+            }
+            return content;
         }
 
-        public  string VerifyOtp(string mobileNumber, string userOtp)
+        public string VerifyOtp(string mobileNumber, string userOtp)
         {
-            if (!_otpStore.ContainsKey(mobileNumber))
+            return VerifyOtp(mobileNumber, userOtp, consumeOnSuccess: true);
+        }
+
+        public string VerifyOtp(string mobileNumber, string userOtp, bool consumeOnSuccess)
+        {
+            var key = NormalizePhoneKey(mobileNumber);
+            if (string.IsNullOrWhiteSpace(key) || !_otpStore.TryGetValue(key, out var entry))
                 return "No OTP found for this number";
 
-            var (otp, expiry) = _otpStore[mobileNumber];
+            var (otp, expiry) = entry;
 
             if (DateTime.Now > expiry)
             {
-                _otpStore.TryRemove(mobileNumber, out _);
+                _otpStore.TryRemove(key, out _);
                 return "OTP expired";
             }
 
-            if (userOtp == otp)
+            if (string.Equals(userOtp?.Trim(), otp, StringComparison.Ordinal))
             {
-                _otpStore.TryRemove(mobileNumber, out _);
+                if (consumeOnSuccess)
+                {
+                    _otpStore.TryRemove(key, out _);
+                }
                 return "OTP verified successfully";
             }
 
             return "Invalid OTP";
+        }
+
+        public void ConsumeOtp(string mobileNumber)
+        {
+            var key = NormalizePhoneKey(mobileNumber);
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                _otpStore.TryRemove(key, out _);
+            }
         }
     }
 }

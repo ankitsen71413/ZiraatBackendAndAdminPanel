@@ -369,6 +369,19 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
             if (model.Business != null)
             {
+                string NullIfBlank(string v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+                if (string.IsNullOrWhiteSpace(model.Business.ShopName) ||
+                    string.IsNullOrWhiteSpace(model.Business.OwnerName) ||
+                    string.IsNullOrWhiteSpace(model.Business.Village) ||
+                    string.IsNullOrWhiteSpace(model.Business.Tehsil) ||
+                    string.IsNullOrWhiteSpace(model.Business.District) ||
+                    string.IsNullOrWhiteSpace(model.Business.State) ||
+                    string.IsNullOrWhiteSpace(model.Business.Pincode))
+                {
+                    return BadRequest(new { error = "Please fill all required Shop & Business Details fields." });
+                }
+
                 var business = await _businessRepository.Query()
                     .OrderByDescending(x => x.Id)
                     .FirstOrDefaultAsync(x => x.UserId == id);
@@ -382,16 +395,16 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                     _businessRepository.Add(business);
                 }
 
-                business.ShopName = model.Business.ShopName;
-                business.OwnerName = model.Business.OwnerName;
-                business.ContactNumberPrimary = model.Business.ContactNumberPrimary;
-                business.ContactNumberAlternate = model.Business.ContactNumberAlternate;
-                business.Email = model.Business.Email;
-                business.Village = model.Business.Village;
-                business.Tehsil = model.Business.Tehsil;
-                business.District = model.Business.District;
-                business.State = model.Business.State;
-                business.Pincode = model.Business.Pincode;
+                business.ShopName = NullIfBlank(model.Business.ShopName);
+                business.OwnerName = NullIfBlank(model.Business.OwnerName);
+                business.ContactNumberPrimary = NullIfBlank(model.Business.ContactNumberPrimary);
+                business.ContactNumberAlternate = NullIfBlank(model.Business.ContactNumberAlternate);
+                business.Email = NullIfBlank(model.Business.Email);
+                business.Village = NullIfBlank(model.Business.Village);
+                business.Tehsil = NullIfBlank(model.Business.Tehsil);
+                business.District = NullIfBlank(model.Business.District);
+                business.State = NullIfBlank(model.Business.State);
+                business.Pincode = NullIfBlank(model.Business.Pincode);
                 await _businessRepository.SaveChangesAsync();
             }
 
@@ -476,6 +489,11 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
             if (model.Operational != null)
             {
+                if (!model.Operational.YearsInBusiness.HasValue || model.Operational.YearsInBusiness.Value < 1)
+                {
+                    return BadRequest(new { error = "Years in Business must be at least 1." });
+                }
+
                 var operational = await _operationalRepository.Query()
                     .Include(x => x.ServiceAreas)
                     .Include(x => x.CompanyTieups)
@@ -489,7 +507,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
                 operational.YearsInBusiness = model.Operational.YearsInBusiness;
                 operational.DeliveryServiceAvailable = model.Operational.DeliveryServiceAvailable;
-                operational.AvgMonthlySalesVolume = model.Operational.AvgMonthlySalesVolume;
+                operational.AvgMonthlySalesVolume = string.IsNullOrWhiteSpace(model.Operational.AvgMonthlySalesVolume) ? null : model.Operational.AvgMonthlySalesVolume.Trim();
 
                 if (model.Operational.ServiceAreas != null)
                 {
@@ -554,6 +572,12 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
             if (model.Support != null)
             {
+                if (!model.Support.DeliveryRange.HasValue || model.Support.DeliveryRange.Value < 1 ||
+                    string.IsNullOrWhiteSpace(model.Support.AfterSalesService))
+                {
+                    return BadRequest(new { error = "Delivery Range and After-Sales Service are required in Support Services." });
+                }
+
                 var support = await _supportRepository.Query()
                     .FirstOrDefaultAsync(x => x.SupplierProfileId == id);
 
@@ -568,7 +592,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 support.FieldStaffCount = model.Support.FieldStaffCount;
                 support.DeliveryRange = model.Support.DeliveryRange;
                 support.ComputerAvailable = model.Support.ComputerAvailable;
-                support.AfterSalesService = model.Support.AfterSalesService;
+                support.AfterSalesService = model.Support.AfterSalesService.Trim();
                 await _supportRepository.SaveChangesAsync();
             }
 

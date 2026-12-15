@@ -214,7 +214,7 @@
             </div>
             <div>
                 <div class="uv-field-label">Email</div>
-                <div class="uv-field-value">{{vm.details.user.email || vm.details.profile.email || '-'}}</div>
+                <div class="uv-field-value">{{vm.formatEmail(vm.details.user.email, vm.details.profile.email)}}</div>
             </div>
             <div>
                 <div class="uv-field-label">Age</div>
@@ -262,7 +262,7 @@
             </div>
             <div>
                 <div class="uv-field-label">Business Email</div>
-                <div class="uv-field-value">{{vm.details.business.email || vm.details.vendor.email || '-'}}</div>
+                <div class="uv-field-value">{{vm.formatEmail(vm.details.business.email, vm.details.vendor.email)}}</div>
             </div>
             <div>
                 <div class="uv-field-label">Address</div>
