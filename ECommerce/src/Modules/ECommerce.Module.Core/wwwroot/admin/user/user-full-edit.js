@@ -16,7 +16,7 @@
         vm.roles = [];
         vm.vendors = [];
         vm.customerGroups = [];
-        vm.statusOptions = ['Active', 'UnderVerification', 'Rejected', 'Disabled', 'Inactive'];
+        vm.statusOptions = ['Active', 'Unpaid', 'UnderVerification', 'Rejected', 'Disabled', 'Inactive'];
 
         vm.form = {
             user: { fullName: '', email: '', phoneNumber: '', vendorId: null, roleIds: [], customerGroupIds: [] },

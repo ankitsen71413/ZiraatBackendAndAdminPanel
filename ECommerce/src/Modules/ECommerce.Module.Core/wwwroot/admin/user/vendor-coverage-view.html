@@ -1,0 +1,188 @@
+<style>
+    .vc-shell {
+        max-width: 1220px;
+    }
+    .vc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    .vc-title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--admin-text, #163127);
+    }
+    .vc-subtitle {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: var(--admin-text-muted, #62766d);
+    }
+    .vc-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .vc-card {
+        background: var(--admin-surface, #ffffff);
+        border: 1px solid var(--admin-border, #dce6df);
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 8px rgba(17, 45, 34, 0.04);
+    }
+    .vc-map {
+        width: 100%;
+        height: 460px;
+        border-radius: 10px;
+        border: 1px solid #d5e0d9;
+        background: #f4f7f5;
+        z-index: 1;
+    }
+    .vc-legend {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 12px;
+        font-size: 13px;
+        color: #364941;
+    }
+    .vc-legend-items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+    }
+    .vc-legend-dot {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        margin-right: 6px;
+        vertical-align: middle;
+    }
+    .vc-row-active {
+        background-color: #eef8f1 !important;
+    }
+    .vc-clickable-row {
+        cursor: pointer;
+    }
+    .vc-table-wrap {
+        overflow: visible !important;
+    }
+    @media (max-width: 767px) {
+        .vc-table-wrap {
+            overflow-x: auto !important;
+        }
+    }
+</style>
+
+<div class="vc-shell">
+    <div class="vc-header">
+        <div>
+            <h2 class="vc-title">Vendor Coverage Area</h2>
+            <p class="vc-subtitle" ng-if="vm.vendorName || vm.userName">
+                {{vm.vendorName || vm.userName}} <span ng-if="vm.vendorId">(Vendor #{{vm.vendorId}})</span>
+            </p>
+        </div>
+        <div class="vc-actions">
+            <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">
+                <span class="glyphicon glyphicon-arrow-left"></span> Back to User Profile
+            </a>
+            <a ng-if="vm.vendorId" ui-sref="user-coverage-edit({id: vm.userId})" class="btn btn-primary">
+                <span class="glyphicon glyphicon-pencil"></span> Edit Coverage Area
+            </a>
+        </div>
+    </div>
+
+    <div ng-if="vm.isLoading" class="vc-card">
+        Loading vendor coverage area...
+    </div>
+
+    <div ng-if="!vm.isLoading && !vm.vendorId" class="vc-card">
+        <div class="alert alert-warning" style="margin-bottom:0;">
+            This user is not linked to a vendor account.
+        </div>
+    </div>
+
+    <div ng-if="!vm.isLoading && vm.vendorId">
+        <!-- Map -->
+        <div class="vc-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+                <strong style="font-size:15px; color:#1f2d27;">Coverage Map</strong>
+                <button type="button" class="btn btn-default btn-sm" ng-click="vm.fitAll()" ng-disabled="!vm.coverageAreas.length">
+                    <span class="fa fa-compress"></span> Fit All Points
+                </button>
+            </div>
+
+            <div id="vendor-coverage-view-map" class="vc-map"></div>
+
+            <div class="vc-legend">
+                <div class="vc-legend-items">
+                    <span><span class="vc-legend-dot" style="background:#3b82f6; border:2px solid #2563eb;"></span>Product Delivery Coverage</span>
+                    <span><span class="vc-legend-dot" style="background:#22c55e; border:2px solid #16a34a;"></span>Service Coverage</span>
+                    <span><span class="vc-legend-dot" style="background:#cbd5e1; border:2px dashed #94a3b8;"></span>Inactive Point</span>
+                </div>
+                <div>
+                    Showing <strong>{{vm.coverageAreas.length}}</strong> coverage point(s)
+                </div>
+            </div>
+        </div>
+
+        <!-- Coverage Area Table -->
+        <div class="vc-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <strong style="font-size:15px; color:#1f2d27;">Coverage Area Table</strong>
+            </div>
+
+            <div ng-if="!vm.coverageAreas.length" style="color:#6d7d75; font-style:italic;">
+                No coverage area points configured for this vendor yet. Click "Edit Coverage Area" to add one.
+            </div>
+
+            <div ng-if="vm.coverageAreas.length" class="table-responsive vc-table-wrap">
+                <table class="table table-bordered table-hover" style="margin-bottom:0;">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Origin Address</th>
+                            <th>Latitude</th>
+                            <th>Longitude</th>
+                            <th>Product Delivery Radius</th>
+                            <th>Service Coverage Radius</th>
+                            <th>Status</th>
+                            <th>Map</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="point in vm.coverageAreas track by point.id"
+                            class="vc-clickable-row"
+                            ng-class="{'vc-row-active': vm.selectedPointId === point.id}"
+                            ng-click="vm.focusPoint(point)">
+                            <td>{{$index + 1}}</td>
+                            <td>{{point.originAddress || '-'}}</td>
+                            <td>{{point.originLatitude | number:6}}</td>
+                            <td>{{point.originLongitude | number:6}}</td>
+                            <td>{{point.productDeliveryRadiusKm}} km</td>
+                            <td>{{point.serviceCoverageRadiusKm}} km</td>
+                            <td>
+                                <span class="label" ng-class="point.isActive ? 'label-success' : 'label-default'">
+                                    {{point.isActive ? 'Active' : 'Inactive'}}
+                                </span>
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-default btn-xs" ng-click="vm.focusPoint(point); $event.stopPropagation();">
+                                    <span class="fa fa-crosshairs"></span> Focus
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -234,10 +234,10 @@
             <span ng-if="vm.details.vendor"
                   class="uv-badge"
                   ng-class="{
-                      'uv-badge-red': vm.details.vendor.status === 'UnderVerification' || vm.details.vendor.status === 'Rejected',
+                      'uv-badge-red': vm.details.vendor.status === 'UnderVerification' || vm.details.vendor.status === 'Rejected' || vm.details.vendor.status === 'Unpaid',
                       'uv-badge-brown': vm.details.vendor.status === 'Disabled' || vm.details.vendor.status === 'Inactive'
                   }">
-                {{vm.details.vendor.status === 'UnderVerification' ? 'Under Verification' : vm.details.vendor.status}}
+                {{vm.details.vendor.status === 'UnderVerification' ? 'Pending Verification' : (vm.details.vendor.status || (vm.details.vendor.isActive ? 'Active' : 'Inactive'))}}
             </span>
         </div>
         <div ng-if="!vm.details.vendor && !vm.details.business" class="uv-empty">
@@ -449,6 +449,96 @@
             <div>
                 <div class="uv-field-label">After-Sales Service</div>
                 <div class="uv-field-value">{{vm.details.support.afterSalesService || '-'}}</div>
+            </div>
+        </div>
+
+        <div ng-if="vm.vendorId" style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #eef2ef;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+                <div style="font-weight:700; font-size:14px; color:#1f2d27;">
+                    Coverage Area Details
+                    <span class="uv-badge" style="margin-left:6px;">{{vm.coverageAreas.length}}</span>
+                </div>
+                <a ui-sref="user-coverage-view({id: vm.userId})" class="btn btn-primary btn-sm">
+                    <span class="fa fa-map-o"></span> View on Map
+                </a>
+            </div>
+
+            <div ng-if="vm.isLoadingCoverage" class="uv-empty">
+                Loading coverage area details...
+            </div>
+            <div ng-if="!vm.isLoadingCoverage && vm.coverageError" class="alert alert-danger" style="margin-bottom:0;">
+                {{vm.coverageError}}
+            </div>
+            <div ng-if="!vm.isLoadingCoverage && !vm.coverageError && !vm.coverageAreas.length" class="uv-empty">
+                No coverage area points configured for this vendor yet.
+            </div>
+            <div ng-if="!vm.isLoadingCoverage && !vm.coverageError && vm.coverageAreas.length" class="table-responsive">
+                <table class="table table-bordered table-striped" style="margin-bottom:0;">
+                    <thead>
+                        <tr>
+                            <th>Origin Address</th>
+                            <th>Coordinates</th>
+                            <th>Product Delivery Radius</th>
+                            <th>Service Coverage Radius</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr ng-repeat="point in vm.coverageAreas track by point.id">
+                            <td>{{point.originAddress || '-'}}</td>
+                            <td>{{point.originLatitude | number:5}}, {{point.originLongitude | number:5}}</td>
+                            <td>{{point.productDeliveryRadiusKm}} km</td>
+                            <td>{{point.serviceCoverageRadiusKm}} km</td>
+                            <td>
+                                <span class="label" ng-class="point.isActive ? 'label-success' : 'label-default'">
+                                    {{point.isActive ? 'Active' : 'Inactive'}}
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Onboarding Fee Payment -->
+    <div class="uv-card" ng-if="vm.details.vendor">
+        <div class="uv-card-title">
+            <span>Onboarding Fee Payment</span>
+            <span class="uv-badge" ng-if="vm.details.onboardingPayment && vm.details.onboardingPayment.verificationStatus === 'Verified'">Verified</span>
+            <span class="uv-badge uv-badge-red" ng-if="!vm.details.onboardingPayment || vm.details.onboardingPayment.verificationStatus !== 'Verified'">
+                {{vm.details.vendor.status === 'Unpaid' ? 'Unpaid (₹4,999 Due)' : (vm.details.onboardingPayment ? vm.details.onboardingPayment.paymentStatus : 'Not Paid')}}
+            </span>
+        </div>
+        <div ng-if="!vm.details.onboardingPayment" class="uv-empty">
+            No onboarding fee payment recorded yet.
+        </div>
+        <div ng-if="vm.details.onboardingPayment" class="uv-grid">
+            <div>
+                <div class="uv-field-label">Payment Amount</div>
+                <div class="uv-field-value">₹{{vm.details.onboardingPayment.amountInr | number:2}} ({{vm.details.onboardingPayment.currency}})</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Razorpay Order ID</div>
+                <div class="uv-field-value">{{vm.details.onboardingPayment.razorpayOrderId || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Razorpay Payment ID</div>
+                <div class="uv-field-value">{{vm.details.onboardingPayment.razorpayPaymentId || '-'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Payment Status</div>
+                <div class="uv-field-value">
+                    {{vm.details.onboardingPayment.verificationStatus === 'Verified' ? 'Verified / Paid' : (vm.details.onboardingPayment.paymentStatus || '-')}}
+                </div>
+            </div>
+            <div>
+                <div class="uv-field-label">Created At</div>
+                <div class="uv-field-value">{{vm.details.onboardingPayment.createdAt | date:'medium'}}</div>
+            </div>
+            <div>
+                <div class="uv-field-label">Paid At</div>
+                <div class="uv-field-value">{{vm.details.onboardingPayment.paidAt ? (vm.details.onboardingPayment.paidAt | date:'medium') : '-'}}</div>
             </div>
         </div>
     </div>

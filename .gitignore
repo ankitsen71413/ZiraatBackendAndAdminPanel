@@ -41,3 +41,6 @@
 /ECommerce/FARMER_DASHBOARD_PHASE_4.md
 /ECommerce/FARMER_DASHBOARD_PHASE_5_6.md
 /ECommerce/FARMER_DASHBOARD_SECURITY_AUDIT.md
+.env
+.env.*
+!.env.example

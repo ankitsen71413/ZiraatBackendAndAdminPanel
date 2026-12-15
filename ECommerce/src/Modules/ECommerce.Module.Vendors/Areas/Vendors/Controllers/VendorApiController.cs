@@ -24,6 +24,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
         private readonly IVendorService _vendorService;
         private readonly IRepository<User> _userRepository;
         private readonly IRepository<Role> _roleRepository;
+        private readonly IRepository<VendorCoverageArea> _coverageRepository;
+        private readonly IRepository<BusinessInformation> _businessRepository;
+        private readonly IRepository<LicensingCompliance> _licensingRepository;
+        private readonly IRepository<ProductPortfolio> _productPortfolioRepository;
+        private readonly IRepository<OperationalDetails> _operationalRepository;
+        private readonly IRepository<FinancialPayment> _financialRepository;
+        private readonly IRepository<SupportServices> _supportRepository;
+        private readonly IRepository<VendorOnboardingPayment> _onboardingPaymentRepository;
         private readonly IWorkContext _workContext;
         private readonly IMediator _mediator;
 
@@ -32,6 +40,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             IVendorService vendorService,
             IRepository<User> userRepository,
             IRepository<Role> roleRepository,
+            IRepository<VendorCoverageArea> coverageRepository,
+            IRepository<BusinessInformation> businessRepository,
+            IRepository<LicensingCompliance> licensingRepository,
+            IRepository<ProductPortfolio> productPortfolioRepository,
+            IRepository<OperationalDetails> operationalRepository,
+            IRepository<FinancialPayment> financialRepository,
+            IRepository<SupportServices> supportRepository,
+            IRepository<VendorOnboardingPayment> onboardingPaymentRepository,
             IWorkContext workContext,
             IMediator mediator)
         {
@@ -39,6 +55,14 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             _vendorService = vendorService;
             _userRepository = userRepository;
             _roleRepository = roleRepository;
+            _coverageRepository = coverageRepository;
+            _businessRepository = businessRepository;
+            _licensingRepository = licensingRepository;
+            _productPortfolioRepository = productPortfolioRepository;
+            _operationalRepository = operationalRepository;
+            _financialRepository = financialRepository;
+            _supportRepository = supportRepository;
+            _onboardingPaymentRepository = onboardingPaymentRepository;
             _workContext = workContext;
             _mediator = mediator;
         }
@@ -97,7 +121,29 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 ? (vendor.IsActive ? "Active" : "Inactive")
                 : vendor.Status;
 
-            return Ok(new { vendorId = vendor.Id, status, rejectionReason = vendor.RejectionReason, disabledUntil = vendor.DisabledUntil });
+            bool onboardingFeePaid = false;
+            try
+            {
+                onboardingFeePaid = await _onboardingPaymentRepository.Query()
+                    .AsNoTracking()
+                    .AnyAsync(x => x.VendorId == vendor.Id && x.VerificationStatus == "Verified");
+            }
+            catch
+            {
+                onboardingFeePaid = string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return Ok(new
+            {
+                vendorId = vendor.Id,
+                status,
+                isActive = vendor.IsActive,
+                rejectionReason = vendor.RejectionReason,
+                disabledUntil = vendor.DisabledUntil,
+                onboardingFeePaid,
+                onboardingAmountInr = 4999m,
+                onboardingAmountPaise = 499900L
+            });
         }
 
         [HttpPost("submit-verification")]
@@ -118,12 +164,72 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 return NotFound(new { error = "Vendor not found." });
             }
 
-            if (string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(vendor.Status, "Unpaid", StringComparison.OrdinalIgnoreCase))
             {
                 return Ok(new { vendorId = vendor.Id, status = vendor.Status, rejectionReason = (string)null });
             }
 
+            var missingSections = new System.Collections.Generic.List<string>();
+
+            var hasBusiness = await _businessRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.UserId == currentUser.Id);
+            if (!hasBusiness) missingSections.Add("business");
+
+            var hasLicence = await _licensingRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+            if (!hasLicence) missingSections.Add("licence");
+
+            var hasProducts = await _productPortfolioRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+            if (!hasProducts) missingSections.Add("products");
+
+            var hasOperations = await _operationalRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+            if (!hasOperations) missingSections.Add("operations");
+
+            var hasFinancial = await _financialRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+            if (!hasFinancial) missingSections.Add("financial");
+
+            var hasSupport = await _supportRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.SupplierProfileId == currentUser.Id);
+            if (!hasSupport) missingSections.Add("support");
+
+            bool hasCoverageArea = false;
+            try
+            {
+                hasCoverageArea = await _coverageRepository.Query()
+                    .AsNoTracking()
+                    .AnyAsync(x => x.VendorId == vendor.Id);
+            }
+            catch
+            {
+                hasCoverageArea = false;
+            }
+            if (!hasCoverageArea) missingSections.Add("coverage");
+
+            if (missingSections.Count > 0)
+            {
+                var errorMessage = missingSections.Count == 1 && missingSections[0] == "coverage"
+                    ? "Please set your coverage area first before submitting for verification."
+                    : "Please complete all mandatory profile sections (including Coverage Area) before submitting for verification.";
+
+                return BadRequest(new
+                {
+                    error = errorMessage,
+                    missingSections
+                });
+            }
+
             vendor.Status = "UnderVerification";
+            vendor.IsActive = false;
             vendor.RejectionReason = null;
             vendor.LatestUpdatedOn = DateTimeOffset.Now;
             await _vendorService.Update(vendor);
@@ -143,8 +249,8 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 return NotFound(new { error = "Vendor not found." });
             }
 
-            vendor.Status = "Active";
-            vendor.IsActive = true;
+            vendor.Status = "Unpaid";
+            vendor.IsActive = false;
             vendor.RejectionReason = null;
             vendor.LatestUpdatedOn = DateTimeOffset.Now;
             await _vendorService.Update(vendor);
@@ -261,6 +367,15 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 {
                     string email = search.Email;
                     query = query.Where(x => x.Email.Contains(email));
+                }
+
+                if (search.Status != null)
+                {
+                    string statusFilter = search.Status;
+                    if (!string.IsNullOrWhiteSpace(statusFilter))
+                    {
+                        query = query.Where(x => x.Status == statusFilter);
+                    }
                 }
 
                 if (search.CreatedOn != null)

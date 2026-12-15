@@ -7,6 +7,7 @@ using ECommerce.Module.Core.Areas.Core.ViewModels;
 using ECommerce.Module.Core.Data;
 using ECommerce.Module.Core.Extensions;
 using ECommerce.Module.Core.Models;
+using ECommerce.Module.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -28,19 +29,22 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
         private readonly IRepository<BusinessInformation> _businessInfoRepository;
         private readonly IWorkContext _workContext;
         private readonly SimplDbContext _dbContext;
+        private readonly IVendorVerificationResetService _verificationResetService;
 
         public VendorCoverageController(
             IRepository<VendorCoverageArea> coverageRepository,
             IRepository<Vendor> vendorRepository,
             IRepository<BusinessInformation> businessInfoRepository,
             IWorkContext workContext,
-            SimplDbContext dbContext)
+            SimplDbContext dbContext,
+            IVendorVerificationResetService verificationResetService)
         {
             _coverageRepository = coverageRepository;
             _vendorRepository = vendorRepository;
             _businessInfoRepository = businessInfoRepository;
             _workContext = workContext;
             _dbContext = dbContext;
+            _verificationResetService = verificationResetService;
         }
 
         private async Task EnsureTableExistsAsync()
@@ -82,9 +86,106 @@ END");
         [HttpGet]
         public async Task<IActionResult> GetMyCoveragePoints()
         {
-            await EnsureTableExistsAsync();
             var (vendorId, authError) = await ResolveAuthenticatedVendorId();
             if (authError != null) return authError;
+
+            return await GetCoveragePointsForVendorAsync(vendorId);
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpGet("vendor/{vendorId:long}")]
+        public Task<IActionResult> GetVendorCoveragePoints(long vendorId)
+        {
+            return GetCoveragePointsForVendorAsync(vendorId);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CreateCoveragePoint([FromBody] VendorCoverageAreaRequestVm model)
+        {
+            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
+            if (authError != null) return authError;
+
+            var result = await CreateCoveragePointForVendorAsync(vendorId, model);
+            if (result is OkObjectResult)
+            {
+                await _verificationResetService.ResetByVendorIdAsync(vendorId);
+            }
+            return result;
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpPost("vendor/{vendorId:long}")]
+        public Task<IActionResult> CreateVendorCoveragePoint(long vendorId, [FromBody] VendorCoverageAreaRequestVm model)
+        {
+            return CreateCoveragePointForVendorAsync(vendorId, model);
+        }
+
+        [HttpPut("{id:long}")]
+        public async Task<IActionResult> UpdateCoveragePoint(long id, [FromBody] VendorCoverageAreaRequestVm model)
+        {
+            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
+            if (authError != null) return authError;
+
+            var result = await UpdateCoveragePointForVendorAsync(vendorId, id, model);
+            if (result is OkObjectResult)
+            {
+                await _verificationResetService.ResetByVendorIdAsync(vendorId);
+            }
+            return result;
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpPut("vendor/{vendorId:long}/{id:long}")]
+        public Task<IActionResult> UpdateVendorCoveragePoint(long vendorId, long id, [FromBody] VendorCoverageAreaRequestVm model)
+        {
+            return UpdateCoveragePointForVendorAsync(vendorId, id, model);
+        }
+
+        [HttpPatch("{id:long}/status")]
+        public async Task<IActionResult> UpdateCoveragePointStatus(long id, [FromBody] VendorCoverageStatusRequestVm model)
+        {
+            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
+            if (authError != null) return authError;
+
+            var result = await UpdateCoveragePointStatusForVendorAsync(vendorId, id, model);
+            if (result is OkObjectResult)
+            {
+                await _verificationResetService.ResetByVendorIdAsync(vendorId);
+            }
+            return result;
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpPatch("vendor/{vendorId:long}/{id:long}/status")]
+        public Task<IActionResult> UpdateVendorCoveragePointStatus(long vendorId, long id, [FromBody] VendorCoverageStatusRequestVm model)
+        {
+            return UpdateCoveragePointStatusForVendorAsync(vendorId, id, model);
+        }
+
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> DeleteCoveragePoint(long id)
+        {
+            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
+            if (authError != null) return authError;
+
+            var result = await DeleteCoveragePointForVendorAsync(vendorId, id);
+            if (result is OkObjectResult)
+            {
+                await _verificationResetService.ResetByVendorIdAsync(vendorId);
+            }
+            return result;
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpDelete("vendor/{vendorId:long}/{id:long}")]
+        public Task<IActionResult> DeleteVendorCoveragePoint(long vendorId, long id)
+        {
+            return DeleteCoveragePointForVendorAsync(vendorId, id);
+        }
+
+        private async Task<IActionResult> GetCoveragePointsForVendorAsync(long vendorId)
+        {
+            await EnsureTableExistsAsync();
 
             var items = await _coverageRepository.Query()
                 .AsNoTracking()
@@ -99,12 +200,9 @@ END");
             });
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CreateCoveragePoint([FromBody] VendorCoverageAreaRequestVm model)
+        private async Task<IActionResult> CreateCoveragePointForVendorAsync(long vendorId, VendorCoverageAreaRequestVm model)
         {
             await EnsureTableExistsAsync();
-            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
-            if (authError != null) return authError;
 
             var validationError = ValidateRequest(model);
             if (validationError != null) return validationError;
@@ -141,11 +239,9 @@ END");
             });
         }
 
-        [HttpPut("{id:long}")]
-        public async Task<IActionResult> UpdateCoveragePoint(long id, [FromBody] VendorCoverageAreaRequestVm model)
+        private async Task<IActionResult> UpdateCoveragePointForVendorAsync(long vendorId, long id, VendorCoverageAreaRequestVm model)
         {
-            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
-            if (authError != null) return authError;
+            await EnsureTableExistsAsync();
 
             var validationError = ValidateRequest(model);
             if (validationError != null) return validationError;
@@ -179,11 +275,9 @@ END");
             });
         }
 
-        [HttpPatch("{id:long}/status")]
-        public async Task<IActionResult> UpdateCoveragePointStatus(long id, [FromBody] VendorCoverageStatusRequestVm model)
+        private async Task<IActionResult> UpdateCoveragePointStatusForVendorAsync(long vendorId, long id, VendorCoverageStatusRequestVm model)
         {
-            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
-            if (authError != null) return authError;
+            await EnsureTableExistsAsync();
 
             if (model == null)
             {
@@ -213,11 +307,9 @@ END");
             });
         }
 
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> DeleteCoveragePoint(long id)
+        private async Task<IActionResult> DeleteCoveragePointForVendorAsync(long vendorId, long id)
         {
-            var (vendorId, authError) = await ResolveAuthenticatedVendorId();
-            if (authError != null) return authError;
+            await EnsureTableExistsAsync();
 
             var existing = await _coverageRepository.Query()
                 .FirstOrDefaultAsync(x => x.Id == id && x.VendorId == vendorId);

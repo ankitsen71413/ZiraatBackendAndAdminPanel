@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Text.Encodings.Web;
 using System.Linq;
 using System.Text.Unicode;
@@ -29,7 +30,36 @@ using ECommerce.Module.Core.Services;
 using ECommerce.Module.Localization.Extensions;
 using ECommerce.WebHost.Extensions;
 
+LoadDotEnv();
+
 var builder = WebApplication.CreateBuilder(args);
+
+static void LoadDotEnv()
+{
+    var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+    while (dir != null)
+    {
+        var envPath = Path.Combine(dir.FullName, ".env");
+        if (File.Exists(envPath))
+        {
+            foreach (var rawLine in File.ReadAllLines(envPath))
+            {
+                var line = rawLine.Trim();
+                if (string.IsNullOrEmpty(line) || line.StartsWith("#")) continue;
+                var idx = line.IndexOf('=');
+                if (idx <= 0) continue;
+                var key = line.Substring(0, idx).Trim();
+                var val = line.Substring(idx + 1).Trim().Trim('"');
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+                {
+                    Environment.SetEnvironmentVariable(key, val);
+                }
+            }
+            break;
+        }
+        dir = dir.Parent;
+    }
+}
 
 // ---------------------------------------------------------------------------
 // CONFIGURE SERVICES

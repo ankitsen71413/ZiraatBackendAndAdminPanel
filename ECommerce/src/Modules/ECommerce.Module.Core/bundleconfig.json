@@ -13,6 +13,8 @@
       "wwwroot/admin/user/user-form.js",
       "wwwroot/admin/user/user-view.js",
       "wwwroot/admin/user/user-full-edit.js",
+      "wwwroot/admin/user/vendor-coverage-view.js",
+      "wwwroot/admin/user/vendor-coverage-edit.js",
       "wwwroot/admin/widget/widget-service.js",
       "wwwroot/admin/widget/widget-instance-list.js",
       "wwwroot/admin/configuration/configuration-service.js",

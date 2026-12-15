@@ -446,6 +446,17 @@
                 <label>{{::vm.translate.get('Email')}}</label>
                 <input class="form-control" st-search="Email" placeholder="{{::vm.translate.get('Email')}}" />
             </div>
+            <div class="vendors-filter-item">
+                <label>{{::vm.translate.get('Status')}}</label>
+                <select class="form-control" st-search="Status">
+                    <option value="">All Statuses</option>
+                    <option value="UnderVerification">Pending Verification</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="Active">Active</option>
+                    <option value="Rejected">Rejected</option>
+                    <option value="Disabled">Disabled</option>
+                </select>
+            </div>
             <div class="vendors-filter-date">
                 <st-date-range predicate="CreatedOn" before="query.before" after="query.after"></st-date-range>
             </div>
@@ -514,17 +525,17 @@
                    ui-sref="user-view({id: vendor.userId})"
                    class="vendors-status-badge vendors-status-pending vendors-status-clickable"
                    title="Click to open user verification page">
-                    Under Verification
+                    Pending Verification
                 </a>
                 <span ng-if="vendor.status !== 'UnderVerification' || !vendor.userId"
                       class="vendors-status-badge"
                       ng-class="{
                           'vendors-status-active': vendor.status === 'Active' || (!vendor.status && vendor.isActive),
-                          'vendors-status-pending': vendor.status === 'UnderVerification',
+                          'vendors-status-pending': vendor.status === 'UnderVerification' || vendor.status === 'Unpaid',
                           'vendors-status-rejected': vendor.status === 'Rejected',
                           'vendors-status-disabled': vendor.status === 'Disabled' || (!vendor.status && !vendor.isActive)
                       }">
-                    {{vendor.status === 'UnderVerification' ? 'Under Verification' : (vendor.status || (vendor.isActive ? 'Active' : 'Disabled'))}}
+                    {{vendor.status === 'UnderVerification' ? 'Pending Verification' : (vendor.status || (vendor.isActive ? 'Active' : 'Disabled'))}}
                 </span>
             </td>
             <td>{{vendor.createdOn | date:'medium' }}</td>

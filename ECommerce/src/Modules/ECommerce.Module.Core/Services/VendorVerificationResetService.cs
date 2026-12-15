@@ -66,7 +66,8 @@ namespace ECommerce.Module.Core.Services
             "OperationalDetails",
             "FinancialPayment",
             "BankDetails",
-            "SupportServices"
+            "SupportServices",
+            "VendorCoverage"
         };
 
         private static readonly HashSet<string> MutationMethods = new(StringComparer.OrdinalIgnoreCase)
@@ -123,6 +124,12 @@ namespace ECommerce.Module.Core.Services
                 return;
             }
 
+            if (context.HttpContext.User?.IsInRole("admin") == true
+                && descriptor.ActionName.Contains("VendorCoverage", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             var currentUser = await _workContext.GetCurrentUser();
             if (currentUser?.VendorId != null)
             {
@@ -144,6 +151,111 @@ namespace ECommerce.Module.Core.Services
                 StatusCodeResult status => status.StatusCode >= 200 && status.StatusCode < 300,
                 _ => false
             };
+        }
+    }
+
+    public class VendorProductAccessFilter : IAsyncActionFilter
+    {
+        private static readonly HashSet<string> ProductControllers = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "VendorProductAssignement",
+            "ProductApi",
+            "ProductsApi"
+        };
+
+        private static readonly HashSet<string> AllowedReadActions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "QuickSearch"
+        };
+
+        private readonly IWorkContext _workContext;
+        private readonly IRepository<Vendor> _vendorRepository;
+        private readonly IRepository<BusinessInformation> _businessInfoRepository;
+
+        public VendorProductAccessFilter(
+            IWorkContext workContext,
+            IRepository<Vendor> vendorRepository,
+            IRepository<BusinessInformation> businessInfoRepository)
+        {
+            _workContext = workContext;
+            _vendorRepository = vendorRepository;
+            _businessInfoRepository = businessInfoRepository;
+        }
+
+        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            if (context.ActionDescriptor is not ControllerActionDescriptor descriptor ||
+                !ProductControllers.Contains(descriptor.ControllerName) ||
+                AllowedReadActions.Contains(descriptor.ActionName))
+            {
+                await next();
+                return;
+            }
+
+            var user = context.HttpContext.User;
+            if (user?.Identity?.IsAuthenticated != true || user.IsInRole("admin") || user.IsInRole("Admin"))
+            {
+                await next();
+                return;
+            }
+
+            var currentUser = await _workContext.GetCurrentUser();
+            if (currentUser == null)
+            {
+                context.Result = new UnauthorizedObjectResult(new { error = "Authentication required." });
+                return;
+            }
+
+            long? vendorId = currentUser.VendorId;
+            if (!vendorId.HasValue)
+            {
+                vendorId = await _businessInfoRepository.Query()
+                    .AsNoTracking()
+                    .Where(b => b.UserId == currentUser.Id && b.VendorId > 0)
+                    .Select(b => (long?)b.VendorId)
+                    .FirstOrDefaultAsync();
+            }
+
+            if (!vendorId.HasValue)
+            {
+                context.Result = new ObjectResult(new
+                {
+                    error = "Vendor account not found. Please complete your profile and onboarding payment first.",
+                    vendorStatus = "Inactive"
+                })
+                {
+                    StatusCode = StatusCodes.Status403Forbidden
+                };
+                return;
+            }
+
+            var vendor = await _vendorRepository.Query()
+                .AsNoTracking()
+                .Where(v => v.Id == vendorId.Value && !v.IsDeleted)
+                .Select(v => new { v.Status, v.IsActive })
+                .FirstOrDefaultAsync();
+
+            if (vendor == null || !vendor.IsActive || !string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            {
+                var status = vendor?.Status ?? "Inactive";
+                var message = string.Equals(status, "Unpaid", StringComparison.OrdinalIgnoreCase)
+                    ? "Onboarding fee payment is required before creating, listing, or managing products."
+                    : string.Equals(status, "UnderVerification", StringComparison.OrdinalIgnoreCase)
+                        ? "Your profile is under verification. Product management will be available after approval and onboarding payment."
+                        : "Your vendor account is not active. Complete profile verification and onboarding payment to manage products.";
+
+                context.Result = new ObjectResult(new
+                {
+                    error = message,
+                    vendorStatus = status
+                })
+                {
+                    StatusCode = StatusCodes.Status403Forbidden
+                };
+                return;
+            }
+
+            await next();
         }
     }
 }

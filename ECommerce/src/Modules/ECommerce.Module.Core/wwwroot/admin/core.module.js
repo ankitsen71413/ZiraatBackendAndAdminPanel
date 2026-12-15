@@ -65,6 +65,16 @@
                     templateUrl: '_content/ECommerce.Module.Core/admin/user/user-view.html',
                     controller: 'UserViewCtrl as vm'
                 })
+                .state('user-coverage-view', {
+                    url: '/user/view/:id/coverage-area',
+                    templateUrl: '_content/ECommerce.Module.Core/admin/user/vendor-coverage-view.html',
+                    controller: 'VendorCoverageViewCtrl as vm'
+                })
+                .state('user-coverage-edit', {
+                    url: '/user/edit/:id/coverage-area',
+                    templateUrl: '_content/ECommerce.Module.Core/admin/user/vendor-coverage-edit.html',
+                    controller: 'VendorCoverageEditCtrl as vm'
+                })
                 .state('widget', {
                     url: '/widget',
                     templateUrl: '_content/ECommerce.Module.Core/admin/widget/widget-instance-list.html',

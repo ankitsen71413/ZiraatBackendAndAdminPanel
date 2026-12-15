@@ -186,6 +186,27 @@ namespace ECommerce.Module.Core.Data
                 b.Property(x => x.IsActive).HasDefaultValue(true);
             });
 
+            modelBuilder.Entity<VendorOnboardingPayment>(b =>
+            {
+                b.ToTable("Core_VendorOnboardingPayment");
+                b.HasKey(x => x.Id);
+                b.HasOne(x => x.Vendor)
+                    .WithMany()
+                    .HasForeignKey(x => x.VendorId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                b.HasIndex(x => x.VendorId);
+                b.HasIndex(x => x.RazorpayOrderId).IsUnique();
+                b.Property(x => x.RazorpayOrderId).HasMaxLength(100).IsRequired();
+                b.Property(x => x.RazorpayPaymentId).HasMaxLength(100);
+                b.Property(x => x.RazorpaySignature).HasMaxLength(256);
+                b.Property(x => x.AmountInr).HasPrecision(18, 2);
+                b.Property(x => x.Currency).HasMaxLength(10).IsRequired();
+                b.Property(x => x.PaymentStatus).HasMaxLength(32).IsRequired();
+                b.Property(x => x.VerificationStatus).HasMaxLength(32).IsRequired();
+                b.Property(x => x.WebhookEventId).HasMaxLength(100);
+                b.Property(x => x.FailureReason).HasMaxLength(500);
+            });
+
             CoreSeedData.SeedData(modelBuilder);
         }
     }

@@ -16,7 +16,12 @@
             deleteUser: deleteUser,
             getRoles: getRoles,
             getVendors: getVendors,
-            getCustomerGroups: getCustomerGroups
+            getCustomerGroups: getCustomerGroups,
+            getVendorCoveragePoints: getVendorCoveragePoints,
+            createVendorCoveragePoint: createVendorCoveragePoint,
+            updateVendorCoveragePoint: updateVendorCoveragePoint,
+            updateVendorCoveragePointStatus: updateVendorCoveragePointStatus,
+            deleteVendorCoveragePoint: deleteVendorCoveragePoint
         };
         return service;
 
@@ -62,6 +67,26 @@
 
         function getCustomerGroups() {
             return $http.get('api/customergroups');
+        }
+
+        function getVendorCoveragePoints(vendorId) {
+            return $http.get('api/core/vendor-coverage/vendor/' + vendorId);
+        }
+
+        function createVendorCoveragePoint(vendorId, payload) {
+            return $http.post('api/core/vendor-coverage/vendor/' + vendorId, payload);
+        }
+
+        function updateVendorCoveragePoint(vendorId, id, payload) {
+            return $http.put('api/core/vendor-coverage/vendor/' + vendorId + '/' + id, payload);
+        }
+
+        function updateVendorCoveragePointStatus(vendorId, id, isActive) {
+            return $http.patch('api/core/vendor-coverage/vendor/' + vendorId + '/' + id + '/status', { isActive: isActive });
+        }
+
+        function deleteVendorCoveragePoint(vendorId, id) {
+            return $http.delete('api/core/vendor-coverage/vendor/' + vendorId + '/' + id);
         }
     }
 })();

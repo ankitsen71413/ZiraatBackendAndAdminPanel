@@ -27,6 +27,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
         private readonly IRepository<OperationalDetails> _operationalRepository;
         private readonly IRepository<FinancialPayment> _financialRepository;
         private readonly IRepository<SupportServices> _supportRepository;
+        private readonly IRepository<VendorOnboardingPayment> _onboardingPaymentRepository;
 
         public UserApiController(
             IRepository<User> userRepository,
@@ -38,7 +39,8 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             IRepository<LicensingCompliance> licensingRepository,
             IRepository<OperationalDetails> operationalRepository,
             IRepository<FinancialPayment> financialRepository,
-            IRepository<SupportServices> supportRepository)
+            IRepository<SupportServices> supportRepository,
+            IRepository<VendorOnboardingPayment> onboardingPaymentRepository)
         {
             _userRepository = userRepository;
             _userService = userService;
@@ -50,6 +52,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             _operationalRepository = operationalRepository;
             _financialRepository = financialRepository;
             _supportRepository = supportRepository;
+            _onboardingPaymentRepository = onboardingPaymentRepository;
         }
 
         [Authorize(Roles = "admin")]
@@ -109,6 +112,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 .Select(x => new
                 {
                     x.Id,
+                    x.VendorId,
                     x.ShopName,
                     x.OwnerName,
                     x.ContactNumberPrimary,
@@ -212,6 +216,49 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 })
                 .FirstOrDefaultAsync();
 
+            object onboardingPayment = null;
+            var effectiveVendorId = vendor?.Id ?? business?.VendorId;
+            if (effectiveVendorId.HasValue && effectiveVendorId.Value > 0)
+            {
+                try
+                {
+                    var verifiedPayment = await _onboardingPaymentRepository.Query()
+                        .AsNoTracking()
+                        .Where(p => p.VendorId == effectiveVendorId.Value && p.VerificationStatus == "Verified")
+                        .OrderByDescending(p => p.PaidAt ?? p.CreatedAt)
+                        .FirstOrDefaultAsync();
+
+                    var latestPayment = verifiedPayment ?? await _onboardingPaymentRepository.Query()
+                        .AsNoTracking()
+                        .Where(p => p.VendorId == effectiveVendorId.Value)
+                        .OrderByDescending(p => p.CreatedAt)
+                        .FirstOrDefaultAsync();
+
+                    if (latestPayment != null)
+                    {
+                        onboardingPayment = new
+                        {
+                            latestPayment.Id,
+                            latestPayment.VendorId,
+                            latestPayment.RazorpayOrderId,
+                            latestPayment.RazorpayPaymentId,
+                            latestPayment.AmountPaise,
+                            latestPayment.AmountInr,
+                            latestPayment.Currency,
+                            latestPayment.PaymentStatus,
+                            latestPayment.VerificationStatus,
+                            latestPayment.FailureReason,
+                            latestPayment.CreatedAt,
+                            latestPayment.PaidAt
+                        };
+                    }
+                }
+                catch
+                {
+                    onboardingPayment = null;
+                }
+            }
+
             return Ok(new
             {
                 user = new
@@ -228,6 +275,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                     customerGroupIds = user.CustomerGroups.Select(g => g.CustomerGroupId).ToList()
                 },
                 vendor,
+                onboardingPayment,
                 profile,
                 business,
                 licensing,
