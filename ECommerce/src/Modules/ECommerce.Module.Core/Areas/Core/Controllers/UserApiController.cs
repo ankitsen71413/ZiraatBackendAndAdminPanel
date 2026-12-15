@@ -82,6 +82,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                         x.Email,
                         x.Description,
                         x.IsActive,
+                        x.HasPaidOnboardingFee,
                         x.Status,
                         x.RejectionReason,
                         x.CreatedOn

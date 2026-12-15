@@ -30,6 +30,8 @@ namespace ECommerce.Module.Core.Models
 
         public bool IsActive { get; set; }
 
+        public bool HasPaidOnboardingFee { get; set; }
+
         [StringLength(32)]
         public string Status { get; set; } = "Inactive";
 

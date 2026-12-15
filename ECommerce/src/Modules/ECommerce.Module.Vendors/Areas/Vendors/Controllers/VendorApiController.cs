@@ -109,7 +109,7 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
 
             var vendor = await _vendorRepository.Query()
                 .Where(x => x.Id == currentUser.VendorId.Value && !x.IsDeleted)
-                .Select(x => new { x.Id, x.Status, x.IsActive, x.RejectionReason, x.DisabledUntil })
+                .Select(x => new { x.Id, x.Status, x.IsActive, x.HasPaidOnboardingFee, x.RejectionReason, x.DisabledUntil })
                 .FirstOrDefaultAsync();
 
             if (vendor == null)
@@ -121,16 +121,19 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 ? (vendor.IsActive ? "Active" : "Inactive")
                 : vendor.Status;
 
-            bool onboardingFeePaid = false;
-            try
+            bool onboardingFeePaid = vendor.HasPaidOnboardingFee;
+            if (!onboardingFeePaid)
             {
-                onboardingFeePaid = await _onboardingPaymentRepository.Query()
-                    .AsNoTracking()
-                    .AnyAsync(x => x.VendorId == vendor.Id && x.VerificationStatus == "Verified");
-            }
-            catch
-            {
-                onboardingFeePaid = string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase);
+                try
+                {
+                    onboardingFeePaid = await _onboardingPaymentRepository.Query()
+                        .AsNoTracking()
+                        .AnyAsync(x => x.VendorId == vendor.Id && x.VerificationStatus == "Verified" && x.PaymentStatus == "Paid");
+                }
+                catch
+                {
+                    onboardingFeePaid = string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase);
+                }
             }
 
             return Ok(new
@@ -249,8 +252,32 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 return NotFound(new { error = "Vendor not found." });
             }
 
-            vendor.Status = "Unpaid";
-            vendor.IsActive = false;
+            bool alreadyPaid = vendor.HasPaidOnboardingFee;
+            if (!alreadyPaid)
+            {
+                try
+                {
+                    alreadyPaid = await _onboardingPaymentRepository.Query()
+                        .AsNoTracking()
+                        .AnyAsync(x => x.VendorId == vendor.Id && x.VerificationStatus == "Verified" && x.PaymentStatus == "Paid");
+                }
+                catch
+                {
+                    alreadyPaid = false;
+                }
+            }
+
+            if (alreadyPaid)
+            {
+                vendor.HasPaidOnboardingFee = true;
+                vendor.Status = "Active";
+                vendor.IsActive = true;
+            }
+            else
+            {
+                vendor.Status = "Unpaid";
+                vendor.IsActive = false;
+            }
             vendor.RejectionReason = null;
             vendor.LatestUpdatedOn = DateTimeOffset.Now;
             await _vendorService.Update(vendor);

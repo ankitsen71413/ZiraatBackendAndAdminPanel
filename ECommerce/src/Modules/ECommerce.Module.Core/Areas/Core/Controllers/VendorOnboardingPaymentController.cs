@@ -95,6 +95,10 @@ BEGIN
     );
     CREATE UNIQUE INDEX [IX_Core_VendorOnboardingPayment_RazorpayOrderId] ON [Core_VendorOnboardingPayment]([RazorpayOrderId]);
     CREATE INDEX [IX_Core_VendorOnboardingPayment_VendorId] ON [Core_VendorOnboardingPayment]([VendorId]);
+END
+IF COL_LENGTH(N'[Core_Vendor]', N'HasPaidOnboardingFee') IS NULL
+BEGIN
+    ALTER TABLE [Core_Vendor] ADD [HasPaidOnboardingFee] bit NOT NULL CONSTRAINT [DF_Core_Vendor_HasPaidOnboardingFee] DEFAULT (0);
 END");
 
                 _tableEnsured = true;
@@ -125,15 +129,18 @@ END");
                 .OrderByDescending(x => x.CreatedAt)
                 .FirstOrDefaultAsync();
 
+            var isPaid = vendor.HasPaidOnboardingFee || latestVerified != null;
+
             return Ok(new
             {
                 vendorId = vendor.Id,
                 vendorStatus = vendor.Status,
                 isActive = vendor.IsActive,
+                hasPaidOnboardingFee = isPaid,
                 amountInr = OnboardingFeeInr,
                 amountPaise = OnboardingFeePaise,
                 currency = OnboardingCurrency,
-                isPaid = latestVerified != null,
+                isPaid,
                 payment = latestAny == null ? null : MapPayment(latestAny)
             });
         }
@@ -149,6 +156,14 @@ END");
             if (string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase) && vendor.IsActive)
             {
                 return BadRequest(new { error = "Your vendor account is already active." });
+            }
+
+            var alreadyPaid = vendor.HasPaidOnboardingFee || await _paymentRepository.Query()
+                .AsNoTracking()
+                .AnyAsync(x => x.VendorId == vendor.Id && x.VerificationStatus == "Verified" && x.PaymentStatus == "Paid");
+            if (alreadyPaid)
+            {
+                return BadRequest(new { error = "Onboarding fee has already been paid for this vendor." });
             }
 
             if (!string.Equals(vendor.Status, "Unpaid", StringComparison.OrdinalIgnoreCase))
@@ -261,10 +276,11 @@ END");
             if (string.Equals(paymentRecord.VerificationStatus, "Verified", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(paymentRecord.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
             {
-                if (!string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase) || !vendor.IsActive)
+                if (!string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase) || !vendor.IsActive || !vendor.HasPaidOnboardingFee)
                 {
                     vendor.Status = "Active";
                     vendor.IsActive = true;
+                    vendor.HasPaidOnboardingFee = true;
                     vendor.LatestUpdatedOn = DateTimeOffset.Now;
                     await _vendorRepository.SaveChangesAsync();
                 }
@@ -322,6 +338,7 @@ END");
 
             vendor.Status = "Active";
             vendor.IsActive = true;
+            vendor.HasPaidOnboardingFee = true;
             vendor.RejectionReason = null;
             vendor.LatestUpdatedOn = DateTimeOffset.Now;
 
@@ -503,6 +520,7 @@ END");
 
             vendor.Status = "Active";
             vendor.IsActive = true;
+            vendor.HasPaidOnboardingFee = true;
             vendor.RejectionReason = null;
             vendor.LatestUpdatedOn = DateTimeOffset.Now;
 
