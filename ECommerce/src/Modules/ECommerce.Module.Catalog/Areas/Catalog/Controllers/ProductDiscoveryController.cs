@@ -424,6 +424,8 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
                     x.IsActive
                     && x.Vendor != null
                     && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active"
                     && (!x.ExpiryDate.HasValue || x.ExpiryDate.Value >= today)
                 );
         }

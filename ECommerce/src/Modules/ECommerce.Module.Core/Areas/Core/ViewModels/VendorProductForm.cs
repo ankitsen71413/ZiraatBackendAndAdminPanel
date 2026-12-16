@@ -63,6 +63,15 @@ namespace ECommerce.Module.Core.Areas.Core.ViewModels
         [StringLength(450)]
         public string Gtin { get; set; }
 
+        [StringLength(50)]
+        public string BatchNumber { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? ManufacturingDate { get; set; }
+
+        [DataType(DataType.Date)]
+        public DateTime? ExpiryDate { get; set; }
+
         [Range(0, 999999.99)]
         public decimal? MaximumRetailPrice { get; set; }
 

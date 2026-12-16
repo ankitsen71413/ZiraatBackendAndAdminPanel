@@ -518,7 +518,7 @@
             <td>
                 <a ui-sref="vendor-credit-dashboard({id: vendor.id})" class="vendor-name-link">{{vendor.name}}</a>
             </td>
-            <td>{{vendor.email || '-'}}</td>
+            <td>{{vm.formatEmail(vendor.email)}}</td>
             <td>{{vendor.phoneNumber || '-'}}</td>
             <td class="text-center">
                 <a ng-if="vendor.status === 'UnderVerification' && vendor.userId"

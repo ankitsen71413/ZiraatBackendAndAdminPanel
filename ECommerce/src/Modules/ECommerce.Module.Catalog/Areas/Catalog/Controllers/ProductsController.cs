@@ -148,7 +148,13 @@ namespace ECommerce.Module.Catalog.Controllers
         {
             var query = _vendorProductRepository.Query()
                 .Include(x => x.Variations).ThenInclude(x => x.OptionCombinations)
-                .Where(x => x.ProductId == product.Id && x.IsActive);
+                .Where(x =>
+                    x.ProductId == product.Id
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active");
 
             if (vendorProductId.HasValue)
             {

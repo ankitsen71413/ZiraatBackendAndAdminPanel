@@ -235,7 +235,11 @@ namespace ECommerce.Module.Core.Services
                 .Select(v => new { v.Status, v.IsActive })
                 .FirstOrDefaultAsync();
 
-            if (vendor == null || !vendor.IsActive || !string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            var isDisabled = vendor != null &&
+                (string.Equals(vendor.Status, "Disabled", StringComparison.OrdinalIgnoreCase) ||
+                 (string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase) && !vendor.IsActive));
+
+            if (vendor == null || (!isDisabled && (!vendor.IsActive || !string.Equals(vendor.Status, "Active", StringComparison.OrdinalIgnoreCase))))
             {
                 var status = vendor?.Status ?? "Inactive";
                 var message = string.Equals(status, "Unpaid", StringComparison.OrdinalIgnoreCase)

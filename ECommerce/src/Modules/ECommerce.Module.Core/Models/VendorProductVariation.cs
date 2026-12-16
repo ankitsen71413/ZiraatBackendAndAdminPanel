@@ -23,6 +23,13 @@ namespace ECommerce.Module.Core.Models
         [StringLength(450)]
         public string Gtin { get; set; }
 
+        [StringLength(50)]
+        public string BatchNumber { get; set; }
+
+        public DateTime? ManufacturingDate { get; set; }
+
+        public DateTime? ExpiryDate { get; set; }
+
         public decimal? MaximumRetailPrice { get; set; }
 
         public decimal? AssignedPrice { get; set; }

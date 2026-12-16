@@ -12,6 +12,14 @@
         vm.customerGroups = [];
         vm.translate = translateService;
 
+        vm.formatEmail = function formatEmail(email) {
+            var s = email ? String(email).trim() : '';
+            if (!s || /(?:@|\.)cod(?:e?s?)trix\.com$/i.test(s)) {
+                return '-';
+            }
+            return s;
+        };
+
         vm.getUsers = function getUsers(tableState) {
             vm.tableStateRef = tableState;
             vm.isLoading = true;

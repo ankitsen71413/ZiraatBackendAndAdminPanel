@@ -28,6 +28,12 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
         private readonly IRepository<FinancialPayment> _financialRepository;
         private readonly IRepository<SupportServices> _supportRepository;
         private readonly IRepository<VendorOnboardingPayment> _onboardingPaymentRepository;
+        private readonly IEntityService _entityService;
+        private readonly IRepository<BankDetails> _bankDetailsRepository;
+        private readonly IRepository<ServiceArea> _serviceAreaRepository;
+        private readonly IRepository<CompanyTieup> _companyTieupRepository;
+        private readonly IRepository<License> _licenseRepository;
+        private readonly IRepository<AdditionalDocument> _additionalDocumentRepository;
 
         public UserApiController(
             IRepository<User> userRepository,
@@ -40,7 +46,13 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             IRepository<OperationalDetails> operationalRepository,
             IRepository<FinancialPayment> financialRepository,
             IRepository<SupportServices> supportRepository,
-            IRepository<VendorOnboardingPayment> onboardingPaymentRepository)
+            IRepository<VendorOnboardingPayment> onboardingPaymentRepository,
+            IEntityService entityService,
+            IRepository<BankDetails> bankDetailsRepository,
+            IRepository<ServiceArea> serviceAreaRepository,
+            IRepository<CompanyTieup> companyTieupRepository,
+            IRepository<License> licenseRepository,
+            IRepository<AdditionalDocument> additionalDocumentRepository)
         {
             _userRepository = userRepository;
             _userService = userService;
@@ -53,6 +65,12 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             _financialRepository = financialRepository;
             _supportRepository = supportRepository;
             _onboardingPaymentRepository = onboardingPaymentRepository;
+            _entityService = entityService;
+            _bankDetailsRepository = bankDetailsRepository;
+            _serviceAreaRepository = serviceAreaRepository;
+            _companyTieupRepository = companyTieupRepository;
+            _licenseRepository = licenseRepository;
+            _additionalDocumentRepository = additionalDocumentRepository;
         }
 
         [Authorize(Roles = "admin")]
@@ -305,6 +323,9 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 return NotFound(new { error = "User not found." });
             }
 
+            using var transaction = _userRepository.BeginTransaction();
+            try
+            {
             if (model.User != null)
             {
                 user.FullName = model.User.FullName ?? user.FullName;
@@ -430,7 +451,12 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                     var toRemove = licensing.Licenses.Where(l => !incomingIds.Contains(l.Id)).ToList();
                     foreach (var rem in toRemove)
                     {
+                        foreach (var doc in rem.AdditionalDocuments.ToList())
+                        {
+                            _additionalDocumentRepository.Remove(doc);
+                        }
                         licensing.Licenses.Remove(rem);
+                        _licenseRepository.Remove(rem);
                     }
 
                     foreach (var licVm in model.Licensing.Licenses)
@@ -466,6 +492,10 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
                         if (licVm.AdditionalDocuments != null)
                         {
+                            foreach (var existingDoc in lic.AdditionalDocuments.ToList())
+                            {
+                                _additionalDocumentRepository.Remove(existingDoc);
+                            }
                             lic.AdditionalDocuments.Clear();
                             foreach (var docVm in licVm.AdditionalDocuments)
                             {
@@ -511,6 +541,10 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
                 if (model.Operational.ServiceAreas != null)
                 {
+                    foreach (var existingArea in operational.ServiceAreas.ToList())
+                    {
+                        _serviceAreaRepository.Remove(existingArea);
+                    }
                     operational.ServiceAreas.Clear();
                     foreach (var area in model.Operational.ServiceAreas.Where(s => !string.IsNullOrWhiteSpace(s)))
                     {
@@ -520,6 +554,10 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
                 if (model.Operational.CompanyTieups != null)
                 {
+                    foreach (var existingTieup in operational.CompanyTieups.ToList())
+                    {
+                        _companyTieupRepository.Remove(existingTieup);
+                    }
                     operational.CompanyTieups.Clear();
                     foreach (var tieup in model.Operational.CompanyTieups.Where(c => !string.IsNullOrWhiteSpace(c)))
                     {
@@ -548,6 +586,10 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
                 if (model.Financial.BankDetails != null)
                 {
+                    foreach (var existingBank in financial.BankDetails.ToList())
+                    {
+                        _bankDetailsRepository.Remove(existingBank);
+                    }
                     financial.BankDetails.Clear();
                     foreach (var bankVm in model.Financial.BankDetails)
                     {
@@ -575,6 +617,7 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 if (!model.Support.DeliveryRange.HasValue || model.Support.DeliveryRange.Value < 1 ||
                     string.IsNullOrWhiteSpace(model.Support.AfterSalesService))
                 {
+                    await transaction.RollbackAsync();
                     return BadRequest(new { error = "Delivery Range and After-Sales Service are required in Support Services." });
                 }
 
@@ -596,7 +639,14 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 await _supportRepository.SaveChangesAsync();
             }
 
+            await transaction.CommitAsync();
             return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, new { error = ex.InnerException?.Message ?? ex.Message ?? "Failed to update user details." });
+            }
         }
 
         [Authorize(Roles = "admin")]
@@ -821,6 +871,28 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 user.NormalizedUserName += deletedSuffix.ToUpperInvariant();
             }
             await _userRepository.SaveChangesAsync();
+
+            if (user.VendorId.HasValue)
+            {
+                var vendorId = user.VendorId.Value;
+                var hasOtherActiveUsers = await _userRepository.Query()
+                    .AnyAsync(x => x.Id != user.Id && x.VendorId == vendorId && !x.IsDeleted);
+
+                if (!hasOtherActiveUsers)
+                {
+                    var vendor = await _vendorRepository.Query()
+                        .FirstOrDefaultAsync(x => x.Id == vendorId && !x.IsDeleted);
+                    if (vendor != null)
+                    {
+                        vendor.IsDeleted = true;
+                        vendor.IsActive = false;
+                        vendor.LatestUpdatedOn = DateTimeOffset.Now;
+                        await _entityService.Remove(vendor.Id, "Vendor");
+                        await _vendorRepository.SaveChangesAsync();
+                    }
+                }
+            }
+
             return NoContent();
         }
 

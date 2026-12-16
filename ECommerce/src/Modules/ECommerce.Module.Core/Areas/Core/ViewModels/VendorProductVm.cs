@@ -47,6 +47,9 @@ namespace ECommerce.Module.Core.Areas.Core.ViewModels
         public string NormalizedName { get; set; }
         public string Sku { get; set; }
         public string Gtin { get; set; }
+        public string BatchNumber { get; set; }
+        public DateTime? ManufacturingDate { get; set; }
+        public DateTime? ExpiryDate { get; set; }
         public decimal? MaximumRetailPrice { get; set; }
         public decimal? AssignedPrice { get; set; }
         public decimal? OriginalPrice { get; set; }

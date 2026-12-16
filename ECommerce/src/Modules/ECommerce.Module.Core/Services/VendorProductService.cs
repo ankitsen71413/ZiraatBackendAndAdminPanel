@@ -414,6 +414,9 @@ namespace ECommerce.Module.Core.Services
             variation.NormalizedName = string.IsNullOrWhiteSpace(form.NormalizedName) ? string.Join("-", options.Select(x => x.Value)).ToLowerInvariant() : form.NormalizedName.Trim();
             variation.Sku = string.IsNullOrWhiteSpace(form.Sku) ? vendorProduct.ProductSku : form.Sku.Trim();
             variation.Gtin = string.IsNullOrWhiteSpace(form.Gtin) ? null : form.Gtin.Trim();
+            variation.BatchNumber = string.IsNullOrWhiteSpace(form.BatchNumber) ? vendorProduct.BatchNumber : form.BatchNumber.Trim();
+            variation.ManufacturingDate = form.ManufacturingDate ?? vendorProduct.ManufacturingDate;
+            variation.ExpiryDate = form.ExpiryDate ?? vendorProduct.ExpiryDate;
             variation.MaximumRetailPrice = form.MaximumRetailPrice ?? vendorProduct.MaximumRetailPrice;
             variation.AssignedPrice = form.AssignedPrice ?? vendorProduct.AssignedPrice ?? productInfo?.Price;
             variation.OriginalPrice = productInfo?.Price ?? vendorProduct.OriginalPrice;

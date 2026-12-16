@@ -9,6 +9,14 @@
         vm.tableStateRef = {};
         vm.vendors = [];
         vm.translate = translateService;
+
+        vm.formatEmail = function formatEmail(email) {
+            var s = email ? String(email).trim() : '';
+            if (!s || /(?:@|\.)cod(?:e?s?)trix\.com$/i.test(s)) {
+                return '-';
+            }
+            return s;
+        };
         vm.pageSizeOptions = [10, 20, 50, 100];
         vm.pageSize = 10;
         vm.currentPage = 1;

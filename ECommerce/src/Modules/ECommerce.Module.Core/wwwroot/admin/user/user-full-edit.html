@@ -82,19 +82,31 @@
         margin-right: 8px;
         display: inline-block;
     }
+
+    .uv-edit-form {
+        padding-bottom: 16px;
+    }
+
+    .uv-sticky-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 1050;
+        background: var(--admin-surface-strong, #ffffff);
+        border: 1px solid var(--admin-border, rgba(33, 79, 60, 0.14));
+        border-radius: 14px;
+        padding: 12px 20px;
+        margin-top: 16px;
+        box-shadow: 0 -6px 20px rgba(18, 50, 40, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+    }
 </style>
 
 <div class="uv-topbar">
     <div>
         <h2 style="margin:0;">Edit: {{vm.form.user.fullName || 'User Details'}}</h2>
-    </div>
-    <div style="display:flex; gap:8px;">
-        <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">
-            <span class="glyphicon glyphicon-remove"></span> {{::vm.translate.get('Cancel')}}
-        </a>
-        <button type="button" class="btn btn-primary" ng-disabled="vm.isSaving || vm.isLoading" ng-click="vm.save()">
-            <span class="glyphicon glyphicon-ok"></span> {{vm.isSaving ? 'Saving...' : 'Save Changes'}}
-        </button>
     </div>
 </div>
 
@@ -102,7 +114,7 @@
     Loading user details...
 </div>
 
-<form ng-show="!vm.isLoading" ng-submit="vm.save()">
+<form class="uv-edit-form" ng-show="!vm.isLoading" ng-submit="vm.save()">
     <!-- User Information -->
     <div class="uv-card">
         <div class="uv-card-title">
@@ -189,7 +201,7 @@
         </div>
         <div class="uv-grid">
             <div>
-                <label class="uv-field-label">Shop Name <span class="text-danger">*</span></label>
+                <label class="uv-field-label">Shop / Business Name <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" ng-model="vm.form.business.shopName" ng-required="vm.hasSection.business" />
             </div>
             <div>
@@ -197,23 +209,23 @@
                 <input type="text" class="form-control" ng-model="vm.form.business.ownerName" ng-required="vm.hasSection.business" />
             </div>
             <div>
-                <label class="uv-field-label">Primary Contact</label>
+                <label class="uv-field-label">Primary Contact Number</label>
                 <input type="text" class="form-control" ng-model="vm.form.business.contactNumberPrimary" />
             </div>
             <div>
-                <label class="uv-field-label">Alternate Contact</label>
+                <label class="uv-field-label">Alternate Contact (optional)</label>
                 <input type="text" class="form-control" ng-model="vm.form.business.contactNumberAlternate" />
             </div>
             <div>
-                <label class="uv-field-label">Business Email</label>
+                <label class="uv-field-label">Email Address</label>
                 <input type="email" class="form-control" ng-model="vm.form.business.email" placeholder="-" />
             </div>
             <div>
-                <label class="uv-field-label">Address <span class="text-danger">*</span></label>
+                <label class="uv-field-label">Street Address / Village / Landmark <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" ng-model="vm.form.business.village" ng-required="vm.hasSection.business" />
             </div>
             <div>
-                <label class="uv-field-label">State <span class="text-danger">*</span></label>
+                <label class="uv-field-label">State/UT <span class="text-danger">*</span></label>
                 <select class="form-control"
                         ng-model="vm.form.business.state"
                         ng-options="s for s in vm.locationOptions.states"
@@ -270,10 +282,10 @@
             <table class="table table-bordered table-striped" style="margin-bottom:0;">
                 <thead>
                     <tr>
-                        <th>Type <span class="text-danger">*</span></th>
+                        <th>Licence Type <span class="text-danger">*</span></th>
                         <th>Licence Number <span class="text-danger">*</span></th>
-                        <th>Start Date <span class="text-danger">*</span></th>
-                        <th>Expiry Date <span class="text-danger">*</span></th>
+                        <th>Licence Start Date <span class="text-danger">*</span></th>
+                        <th>Licence Expiry Date <span class="text-danger">*</span></th>
                         <th>Documents <span class="text-danger">*</span></th>
                         <th style="width:70px;">Remove</th>
                     </tr>
@@ -282,8 +294,8 @@
                     <tr ng-repeat="lic in vm.form.licensing.licenses">
                         <td><input type="text" class="form-control input-sm" ng-model="lic.licenseType" placeholder="e.g. FERTILIZER" ng-required="vm.hasSection.licensing" /></td>
                         <td><input type="text" class="form-control input-sm" ng-model="lic.licenseNumber" ng-required="vm.hasSection.licensing" /></td>
-                        <td><input type="date" class="form-control input-sm" ng-model="lic.startDate" ng-required="vm.hasSection.licensing" /></td>
-                        <td><input type="date" class="form-control input-sm" ng-model="lic.expiryDate" ng-required="vm.hasSection.licensing" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.startDate" max="{{vm.todayDate}}" ng-required="vm.hasSection.licensing" /></td>
+                        <td><input type="date" class="form-control input-sm" ng-model="lic.expiryDate" min="{{vm.todayDate}}" ng-required="vm.hasSection.licensing" /></td>
                         <td>
                             <div style="margin-bottom: 6px;">
                                 <a ng-if="lic.licenseDocument && lic.licenseDocument.fileUrl"
@@ -331,20 +343,20 @@
                 <input type="number" min="1" class="form-control" ng-model="vm.form.operational.yearsInBusiness" ng-required="vm.hasSection.operational" />
             </div>
             <div>
-                <label class="uv-field-label">Avg Monthly Sales Volume</label>
+                <label class="uv-field-label">Avg. Monthly Sales (optional)</label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.avgMonthlySalesVolume" />
             </div>
             <div>
-                <label class="uv-field-label">Service Areas (comma separated) <span class="text-danger" ng-if="vm.form.operational.deliveryServiceAvailable">*</span></label>
-                <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" ng-required="vm.hasSection.operational && vm.form.operational.deliveryServiceAvailable" />
+                <label class="uv-field-label">Service Delivery Areas (comma separated) <span class="text-danger" ng-if="vm.form.operational.deliveryServiceAvailable">*</span></label>
+                <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" ng-disabled="!vm.form.operational.deliveryServiceAvailable" ng-required="vm.hasSection.operational && vm.form.operational.deliveryServiceAvailable" />
             </div>
             <div>
-                <label class="uv-field-label">Company Tie-ups (comma separated)</label>
+                <label class="uv-field-label">Company Tie-ups (if any, comma separated)</label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.companyTieupsText" />
             </div>
             <div style="display:flex; align-items:center; padding-top:18px;">
                 <label class="checkbox-inline">
-                    <input type="checkbox" ng-model="vm.form.operational.deliveryServiceAvailable" /> Delivery Service Available
+                    <input type="checkbox" ng-model="vm.form.operational.deliveryServiceAvailable" ng-change="vm.onDeliveryServiceToggle()" /> Delivery Service Available?
                 </label>
             </div>
         </div>
@@ -359,19 +371,19 @@
             </button>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px;">
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.upiAvailable" /> UPI Available</label>
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.creditFacility" /> Credit Facility</label>
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.sellingViaZiraat" /> Selling via Ziraat</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.upiAvailable" /> UPI / Digital Payments?</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.creditFacility" /> Offer Credit?</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.financial.sellingViaZiraat" /> Ready to Sell via ZIRAAT app?</label>
         </div>
         <div class="table-responsive" ng-if="vm.form.financial.bankDetails.length > 0">
             <table class="table table-bordered table-striped" style="margin-bottom:0;">
                 <thead>
                     <tr>
                         <th>Bank Name <span class="text-danger">*</span></th>
-                        <th>Account Holder <span class="text-danger">*</span></th>
+                        <th>Account Holder Name <span class="text-danger">*</span></th>
                         <th>Account Number <span class="text-danger">*</span></th>
-                        <th>IFSC <span class="text-danger">*</span></th>
-                        <th>Branch</th>
+                        <th>IFSC Code <span class="text-danger">*</span></th>
+                        <th>Branch Name</th>
                         <th>Active</th>
                         <th style="width:70px;">Remove</th>
                     </tr>
@@ -401,28 +413,30 @@
             <span>Support Services</span>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px;">
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.advisorySupport" /> Advisory Support</label>
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.fieldStaffAvailable" /> Field Staff Available</label>
-            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.computerAvailable" /> Computer Facility</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.advisorySupport" /> Agronomy Advisory Support</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.fieldStaffAvailable" ng-change="vm.onFieldStaffToggle()" /> Field Staff Available</label>
+            <label class="checkbox-inline"><input type="checkbox" ng-model="vm.form.support.computerAvailable" /> Computer / Laptop Facility</label>
         </div>
         <div class="uv-grid">
             <div>
-                <label class="uv-field-label">Field Staff Count <span class="text-danger" ng-if="vm.form.support.fieldStaffAvailable">*</span></label>
-                <input type="number" min="0" class="form-control" ng-model="vm.form.support.fieldStaffCount" ng-required="vm.hasSection.support && vm.form.support.fieldStaffAvailable" />
+                <label class="uv-field-label">Number of Field Staff <span class="text-danger" ng-if="vm.form.support.fieldStaffAvailable">*</span></label>
+                <input type="number" min="0" class="form-control" ng-model="vm.form.support.fieldStaffCount" ng-disabled="!vm.form.support.fieldStaffAvailable" ng-required="vm.hasSection.support && vm.form.support.fieldStaffAvailable" />
             </div>
             <div>
-                <label class="uv-field-label">Delivery Range (sq km) <span class="text-danger">*</span></label>
+                <label class="uv-field-label">Delivery Range (Sq. KMs) <span class="text-danger">*</span></label>
                 <input type="number" min="1" class="form-control" ng-model="vm.form.support.deliveryRange" ng-required="vm.hasSection.support" />
             </div>
             <div>
-                <label class="uv-field-label">After-Sales Service <span class="text-danger">*</span></label>
+                <label class="uv-field-label">After-Sales Service Policy (in days) <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" ng-model="vm.form.support.afterSalesService" ng-required="vm.hasSection.support" />
             </div>
         </div>
     </div>
 
-    <div style="display:flex; justify-content:flex-end; gap:10px; margin-bottom:24px;">
-        <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">Cancel</a>
+    <div class="uv-sticky-actions">
+        <a ui-sref="user-view({id: vm.userId})" class="btn btn-default">
+            <span class="glyphicon glyphicon-remove"></span> {{::vm.translate.get('Cancel')}}
+        </a>
         <button type="submit" class="btn btn-primary" ng-disabled="vm.isSaving">
             <span class="glyphicon glyphicon-ok"></span> {{vm.isSaving ? 'Saving...' : 'Save Changes'}}
         </button>

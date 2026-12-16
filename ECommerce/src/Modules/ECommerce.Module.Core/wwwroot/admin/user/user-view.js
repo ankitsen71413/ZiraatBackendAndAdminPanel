@@ -35,7 +35,7 @@
             var list = [primary, secondary];
             for (var i = 0; i < list.length; i++) {
                 var val = list[i] ? String(list[i]).trim() : '';
-                if (val && !/@code?trix\.com$/i.test(val)) {
+                if (val && !/(?:@|\.)cod(?:e?s?)trix\.com$/i.test(val)) {
                     return val;
                 }
             }

@@ -55,7 +55,7 @@
     </thead>
     <tbody ng-show="!vm.isLoading">
         <tr ng-repeat="user in vm.users">
-            <td>{{user.email}}</td>
+            <td>{{vm.formatEmail(user.email)}}</td>
             <td><a ui-sref="user-view({id: user.id})" class="vendor-name-link">{{user.fullName}}</a></td>
             <td>{{user.roles.join(', ')}}</td>
             <td>{{user.customerGroups.join(', ')}}</td>

@@ -118,7 +118,11 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             var products = await _vendorProductRepository
                 .Query()
                 .Where(x =>
-                    x.VendorId == vendorId && x.ExpiryDate.HasValue && x.ExpiryDate.Value < today
+                    x.VendorId == vendorId
+                    && (
+                        (x.ExpiryDate.HasValue && x.ExpiryDate.Value < today)
+                        || x.Variations.Any(v => v.IsActive && v.ExpiryDate.HasValue && v.ExpiryDate.Value < today)
+                    )
                 )
                 .Include(x => x.Variations)
                 .ThenInclude(x => x.OptionCombinations)
@@ -455,6 +459,9 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 NormalizedName = variation.NormalizedName,
                 Sku = variation.Sku,
                 Gtin = variation.Gtin,
+                BatchNumber = variation.BatchNumber,
+                ManufacturingDate = variation.ManufacturingDate,
+                ExpiryDate = variation.ExpiryDate,
                 MaximumRetailPrice = variation.MaximumRetailPrice,
                 AssignedPrice = variation.AssignedPrice,
                 OriginalPrice = variation.OriginalPrice,

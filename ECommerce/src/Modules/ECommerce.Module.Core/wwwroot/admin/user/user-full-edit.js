@@ -13,6 +13,9 @@
         vm.isLoading = true;
         vm.isSaving = false;
 
+        var nowDate = new Date();
+        vm.todayDate = nowDate.getFullYear() + '-' + String(nowDate.getMonth() + 1).padStart(2, '0') + '-' + String(nowDate.getDate()).padStart(2, '0');
+
         vm.roles = [];
         vm.vendors = [];
         vm.customerGroups = [];
@@ -57,7 +60,7 @@
 
         function cleanDisplayEmail(email) {
             var s = email ? String(email).trim() : '';
-            if (!s || /@code?trix\.com$/i.test(s)) {
+            if (!s || /(?:@|\.)cod(?:e?s?)trix\.com$/i.test(s)) {
                 return '';
             }
             return s;
@@ -116,6 +119,18 @@
             var idx = vm.form.user.customerGroupIds.indexOf(groupId);
             if (idx > -1) vm.form.user.customerGroupIds.splice(idx, 1);
             else vm.form.user.customerGroupIds.push(groupId);
+        };
+
+        vm.onDeliveryServiceToggle = function () {
+            if (!vm.form.operational.deliveryServiceAvailable) {
+                vm.form.operational.serviceAreasText = '';
+            }
+        };
+
+        vm.onFieldStaffToggle = function () {
+            if (!vm.form.support.fieldStaffAvailable) {
+                vm.form.support.fieldStaffCount = 0;
+            }
         };
 
         vm.addLicense = function () {
@@ -252,12 +267,23 @@
 
             if (vm.hasSection.licensing) {
                 var licenses = vm.form.licensing.licenses || [];
+                var todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
                 for (var i = 0; i < licenses.length; i++) {
                     var lic = licenses[i];
                     if (isBlank(lic.licenseType) || isBlank(lic.licenseNumber) || !lic.startDate || !lic.expiryDate) {
                         return 'Please fill Type, Licence Number, Start Date, and Expiry Date for all licences.';
                     }
-                    if (new Date(lic.startDate) >= new Date(lic.expiryDate)) {
+                    var startD = new Date(lic.startDate);
+                    var expiryD = new Date(lic.expiryDate);
+                    var startDay = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate());
+                    var expiryDay = new Date(expiryD.getFullYear(), expiryD.getMonth(), expiryD.getDate());
+                    if (startDay > todayStart) {
+                        return 'Licence Start Date cannot be after today.';
+                    }
+                    if (expiryDay < todayStart) {
+                        return 'Licence Expiry Date cannot be before today.';
+                    }
+                    if (startD >= expiryD) {
                         return 'Licence Expiry Date must be after Start Date.';
                     }
                     if (!lic.licenseDocument || isBlank(lic.licenseDocument.fileUrl)) {
@@ -551,7 +577,7 @@
                         yearsInBusiness: d.operational.yearsInBusiness,
                         deliveryServiceAvailable: !!d.operational.deliveryServiceAvailable,
                         avgMonthlySalesVolume: d.operational.avgMonthlySalesVolume || '',
-                        serviceAreasText: (d.operational.serviceAreas || []).join(', '),
+                        serviceAreasText: d.operational.deliveryServiceAvailable ? (d.operational.serviceAreas || []).join(', ') : '',
                         companyTieupsText: (d.operational.companyTieups || []).join(', ')
                     };
                 }
@@ -569,6 +595,9 @@
                 vm.hasSection.support = hasMeaningfulSupport(d.support);
                 if (vm.hasSection.support) {
                     vm.form.support = angular.copy(d.support);
+                    if (!vm.form.support.fieldStaffAvailable) {
+                        vm.form.support.fieldStaffCount = 0;
+                    }
                 }
             }).catch(function () {
                 toastr.error('Failed to load user details.');

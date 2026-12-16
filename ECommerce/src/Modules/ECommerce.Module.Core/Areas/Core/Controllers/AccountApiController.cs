@@ -164,6 +164,35 @@ public class AccountApiController : ControllerBase
             });
         }
     }
+
+    [HttpGet("validate-session")]
+    [Authorize]
+    public async Task<IActionResult> ValidateSession()
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!long.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(new { valid = false, error = "Invalid session token." });
+        }
+
+        var user = await _userManager.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId && !u.IsDeleted)
+            .Select(u => new { u.Id, u.VendorId })
+            .FirstOrDefaultAsync();
+
+        if (user == null)
+        {
+            return Unauthorized(new { valid = false, error = "User does not exist." });
+        }
+
+        return Ok(new
+        {
+            valid = true,
+            userId = user.Id,
+            vendorId = user.VendorId
+        });
+    }
 }
 
 //Token DTO

@@ -172,7 +172,13 @@ namespace ECommerce.Module.Catalog.Areas.Catalog.Controllers
         {
             var vendorProduct = await _vendorProductRepository.Query()
                 .Include(x => x.Vendor)
-                .FirstOrDefaultAsync(x => x.Id == vendorProductId && x.IsActive);
+                .FirstOrDefaultAsync(x =>
+                    x.Id == vendorProductId
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active");
 
             if (vendorProduct == null)
             {

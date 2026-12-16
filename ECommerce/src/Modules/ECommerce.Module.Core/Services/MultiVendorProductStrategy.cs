@@ -117,7 +117,13 @@ namespace ECommerce.Module.Core.Services
         public async Task<List<VendorPricingOption>> GetAllVendorPricingOptionsAsync(long productId)
         {
             var vendorProducts = await _vendorProductRepository.Query()
-                .Where(x => x.ProductId == productId && x.IsActive)
+                .Where(x =>
+                    x.ProductId == productId
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active")
                 .ToListAsync();
 
             if (!vendorProducts.Any())
@@ -151,7 +157,13 @@ namespace ECommerce.Module.Core.Services
         public async Task<int> GetAggregatedStockAsync(long productId)
         {
             return await _vendorProductRepository.Query()
-                .Where(x => x.ProductId == productId && x.IsActive)
+                .Where(x =>
+                    x.ProductId == productId
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active")
                 .SumAsync(x => x.StockQuantity);
         }
 
@@ -164,7 +176,13 @@ namespace ECommerce.Module.Core.Services
         public async Task<int> GetVendorCountAsync(long productId)
         {
             return await _vendorProductRepository.Query()
-                .Where(x => x.ProductId == productId && x.IsActive)
+                .Where(x =>
+                    x.ProductId == productId
+                    && x.IsActive
+                    && x.Vendor != null
+                    && !x.Vendor.IsDeleted
+                    && x.Vendor.IsActive
+                    && x.Vendor.Status == "Active")
                 .Select(x => x.VendorId)
                 .Distinct()
                 .CountAsync();

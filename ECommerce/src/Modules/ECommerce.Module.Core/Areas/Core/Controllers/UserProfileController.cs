@@ -63,18 +63,21 @@ public class UserProfileController : ControllerBase
         if (phoneExists)
             return BadRequest(new { Message = "Duplicate phone number found." });
 
-        var normalizedEmail = model.Email?.Trim().ToLower();
+        var cleanEmail = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+        model.Email = cleanEmail;
+        var normalizedEmail = cleanEmail?.ToLower();
         var emailExists = !string.IsNullOrWhiteSpace(normalizedEmail) &&
             await scopedUsers.AnyAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail);
         if (emailExists)
             return BadRequest(new { Message = "Email already exists." });
         try
         {
-            var scopedUserName = RoleScopedAccountHelper.BuildScopedUserName(targetRole, model.Email);
+            var userNameKey = !string.IsNullOrWhiteSpace(cleanEmail) ? cleanEmail : model.Phone;
+            var scopedUserName = RoleScopedAccountHelper.BuildScopedUserName(targetRole, userNameKey);
             var user = new User
             {
                 UserName = scopedUserName,
-                Email = model.Email,
+                Email = cleanEmail,
                 FullName = model.Fullname,
                 PhoneNumber = model.Phone,
                 LatestUpdatedOn = DateTimeOffset.Now
@@ -203,14 +206,17 @@ public class UserProfileController : ControllerBase
             if (!string.IsNullOrWhiteSpace(model.Phone) && await scopedUsers.AnyAsync(u => u.PhoneNumber == model.Phone))
                 return BadRequest(new { Message = "Duplicate phone number found." });
 
-            var normalizedEmail = model.Email?.Trim().ToLower();
+            var cleanEmail = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+            model.Email = cleanEmail;
+            var normalizedEmail = cleanEmail?.ToLower();
             if (!string.IsNullOrWhiteSpace(normalizedEmail) && await scopedUsers.AnyAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail))
                 return BadRequest(new { Message = "Email already in use." });
 
             // Update User entity fields
             user.FullName = model.Fullname;
-            user.Email = model.Email;
-            user.UserName = RoleScopedAccountHelper.BuildScopedUserName(rolePrefix, model.Email);
+            user.Email = cleanEmail;
+            var userNameKey = !string.IsNullOrWhiteSpace(cleanEmail) ? cleanEmail : model.Phone;
+            user.UserName = RoleScopedAccountHelper.BuildScopedUserName(rolePrefix, userNameKey);
             user.PhoneNumber = model.Phone;
             user.LatestUpdatedOn = DateTimeOffset.Now;
 
