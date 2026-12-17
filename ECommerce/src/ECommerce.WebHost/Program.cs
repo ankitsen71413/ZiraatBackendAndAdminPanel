@@ -71,6 +71,7 @@ var app = builder.Build();
 // CONFIGURE PIPELINE
 // ---------------------------------------------------------------------------
 Configure(app, builder.Environment);
+await ECommerce.WebHost.Data.StartupDbSeeder.SeedAsync(app.Services);
 app.Run();
 
 
