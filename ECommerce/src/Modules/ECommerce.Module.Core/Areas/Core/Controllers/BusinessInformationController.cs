@@ -171,6 +171,35 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
             existing.Longitude = model.Longitude;
 
             await _service.UpdateAsync(existing);
+
+            long? vendorId = existing.VendorId > 0 ? existing.VendorId : null;
+            if (!vendorId.HasValue || vendorId.Value <= 0)
+            {
+                vendorId = await _userRepository.Query()
+                    .Where(u => u.Id == existing.UserId)
+                    .Select(u => u.VendorId)
+                    .FirstOrDefaultAsync();
+            }
+
+            if (vendorId.HasValue && vendorId.Value > 0)
+            {
+                var vendor = await _vendorRepository.Query()
+                    .FirstOrDefaultAsync(v => v.Id == vendorId.Value);
+                if (vendor != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(model.ShopName))
+                    {
+                        vendor.Name = model.ShopName.Trim();
+                    }
+                    if (!string.IsNullOrWhiteSpace(model.Email))
+                    {
+                        vendor.Email = model.Email.Trim();
+                    }
+                    vendor.LatestUpdatedOn = DateTimeOffset.Now;
+                    await _vendorRepository.SaveChangesAsync();
+                }
+            }
+
             return Ok(new { success = true, status = StatusCodes.Status200OK });
         }
 

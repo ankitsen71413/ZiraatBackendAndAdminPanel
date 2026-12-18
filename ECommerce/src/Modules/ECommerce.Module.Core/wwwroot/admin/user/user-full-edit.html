@@ -346,10 +346,10 @@
                 <label class="uv-field-label">Avg. Monthly Sales (optional)</label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.avgMonthlySalesVolume" />
             </div>
-            <div>
+            <!-- <div>
                 <label class="uv-field-label">Service Delivery Areas (comma separated) <span class="text-danger" ng-if="vm.form.operational.deliveryServiceAvailable">*</span></label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.serviceAreasText" ng-disabled="!vm.form.operational.deliveryServiceAvailable" ng-required="vm.hasSection.operational && vm.form.operational.deliveryServiceAvailable" />
-            </div>
+            </div> -->
             <div>
                 <label class="uv-field-label">Company Tie-ups (if any, comma separated)</label>
                 <input type="text" class="form-control" ng-model="vm.form.operational.companyTieupsText" />
@@ -422,10 +422,10 @@
                 <label class="uv-field-label">Number of Field Staff <span class="text-danger" ng-if="vm.form.support.fieldStaffAvailable">*</span></label>
                 <input type="number" min="0" class="form-control" ng-model="vm.form.support.fieldStaffCount" ng-disabled="!vm.form.support.fieldStaffAvailable" ng-required="vm.hasSection.support && vm.form.support.fieldStaffAvailable" />
             </div>
-            <div>
+            <!-- <div>
                 <label class="uv-field-label">Delivery Range (Sq. KMs) <span class="text-danger">*</span></label>
                 <input type="number" min="1" class="form-control" ng-model="vm.form.support.deliveryRange" ng-required="vm.hasSection.support" />
-            </div>
+            </div> -->
             <div>
                 <label class="uv-field-label">After-Sales Service Policy (in days) <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" ng-model="vm.form.support.afterSalesService" ng-required="vm.hasSection.support" />

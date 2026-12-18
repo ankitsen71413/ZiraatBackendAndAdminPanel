@@ -297,9 +297,9 @@
                 if (o.yearsInBusiness === null || o.yearsInBusiness === undefined || o.yearsInBusiness === '' || Number(o.yearsInBusiness) < 1) {
                     return 'Years in Business must be at least 1.';
                 }
-                if (o.deliveryServiceAvailable && splitCsv(o.serviceAreasText).length === 0) {
-                    return 'Service Areas are required when Delivery Service is available.';
-                }
+                // if (o.deliveryServiceAvailable && splitCsv(o.serviceAreasText).length === 0) {
+                //     return 'Service Areas are required when Delivery Service is available.';
+                // }
             }
 
             if (vm.hasSection.financial) {
@@ -314,9 +314,9 @@
 
             if (vm.hasSection.support) {
                 var s = vm.form.support;
-                if (s.deliveryRange === null || s.deliveryRange === undefined || s.deliveryRange === '' || Number(s.deliveryRange) < 1) {
-                    return 'Delivery Range (sq km) is required.';
-                }
+                // if (s.deliveryRange === null || s.deliveryRange === undefined || s.deliveryRange === '' || Number(s.deliveryRange) < 1) {
+                //     return 'Delivery Range (sq km) is required.';
+                // }
                 if (isBlank(s.afterSalesService)) {
                     return 'After-Sales Service is required.';
                 }

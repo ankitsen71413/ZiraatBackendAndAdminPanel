@@ -427,6 +427,28 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
                 business.State = NullIfBlank(model.Business.State);
                 business.Pincode = NullIfBlank(model.Business.Pincode);
                 await _businessRepository.SaveChangesAsync();
+
+                var effectiveVendorId = user.VendorId ?? (business.VendorId > 0 ? (long?)business.VendorId : null);
+                if (effectiveVendorId.HasValue && effectiveVendorId.Value > 0 && (model.Vendor == null || string.IsNullOrWhiteSpace(model.Vendor.Name)))
+                {
+                    var vendor = await _vendorRepository.Query()
+                        .FirstOrDefaultAsync(x => x.Id == effectiveVendorId.Value && !x.IsDeleted);
+                    if (vendor != null)
+                    {
+                        if (!string.IsNullOrWhiteSpace(business.ShopName))
+                        {
+                            vendor.Name = business.ShopName;
+                            vendor.Slug = _entityService.ToSafeSlug(vendor.Name.ToLowerInvariant().Replace(" ", "-"), vendor.Id, "Vendor");
+                            _entityService.Update(vendor.Name, vendor.Slug, vendor.Id, "Vendor");
+                        }
+                        if (!string.IsNullOrWhiteSpace(business.Email))
+                        {
+                            vendor.Email = business.Email;
+                        }
+                        vendor.LatestUpdatedOn = DateTimeOffset.Now;
+                        await _vendorRepository.SaveChangesAsync();
+                    }
+                }
             }
 
             if (model.Licensing != null)
@@ -614,11 +636,11 @@ namespace ECommerce.Module.Core.Areas.Core.Controllers
 
             if (model.Support != null)
             {
-                if (!model.Support.DeliveryRange.HasValue || model.Support.DeliveryRange.Value < 1 ||
+                if (// !model.Support.DeliveryRange.HasValue || model.Support.DeliveryRange.Value < 1 ||
                     string.IsNullOrWhiteSpace(model.Support.AfterSalesService))
                 {
                     await transaction.RollbackAsync();
-                    return BadRequest(new { error = "Delivery Range and After-Sales Service are required in Support Services." });
+                    return BadRequest(new { error = "After-Sales Service is required in Support Services." });
                 }
 
                 var support = await _supportRepository.Query()

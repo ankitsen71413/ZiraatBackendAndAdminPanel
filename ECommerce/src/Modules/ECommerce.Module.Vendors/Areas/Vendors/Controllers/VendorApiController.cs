@@ -214,7 +214,7 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
             var hasSupport = await _supportRepository.Query()
                 .AsNoTracking()
                 .AnyAsync(x => x.SupplierProfileId == currentUser.Id
-                    && x.DeliveryRange.HasValue && x.DeliveryRange.Value > 0
+                    // && x.DeliveryRange.HasValue && x.DeliveryRange.Value > 0
                     && !string.IsNullOrWhiteSpace(x.AfterSalesService));
             if (!hasSupport) missingSections.Add("support");
 
@@ -547,6 +547,29 @@ namespace ECommerce.Module.Vendors.Areas.Vendors.Controllers
                 vendor.LatestUpdatedOn = DateTimeOffset.Now;
 
                 await _vendorService.Update(vendor);
+
+                if (!string.IsNullOrWhiteSpace(model.Name))
+                {
+                    var linkedUserIds = await _userRepository.Query()
+                        .Where(u => u.VendorId == vendor.Id && !u.IsDeleted)
+                        .Select(u => u.Id)
+                        .ToListAsync();
+
+                    var linkedBusinesses = await _businessRepository.Query()
+                        .Where(b => b.VendorId == vendor.Id || linkedUserIds.Contains(b.UserId))
+                        .ToListAsync();
+
+                    if (linkedBusinesses.Count > 0)
+                    {
+                        var trimmedName = model.Name.Trim();
+                        foreach (var business in linkedBusinesses)
+                        {
+                            business.ShopName = trimmedName;
+                        }
+                        await _businessRepository.SaveChangesAsync();
+                    }
+                }
+
                 return Accepted();
             }
 

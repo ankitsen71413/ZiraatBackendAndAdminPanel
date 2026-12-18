@@ -66,8 +66,7 @@ namespace ECommerce.Module.Core.Services
             "OperationalDetails",
             "FinancialPayment",
             "BankDetails",
-            "SupportServices",
-            "VendorCoverage"
+            "SupportServices"
         };
 
         private static readonly HashSet<string> MutationMethods = new(StringComparer.OrdinalIgnoreCase)
@@ -120,12 +119,6 @@ namespace ECommerce.Module.Core.Services
             }
 
             if (!IsSuccessResult(executed.Result))
-            {
-                return;
-            }
-
-            if (context.HttpContext.User?.IsInRole("admin") == true
-                && descriptor.ActionName.Contains("VendorCoverage", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
