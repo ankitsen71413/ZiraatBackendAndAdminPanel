@@ -30,15 +30,26 @@ namespace ECommerce.Module.Orders.Services
             _logger.LogInformation("OrderCancellationBackgroundService is starting.");
             while (!stoppingToken.IsCancellationRequested)
             {
-                _logger.LogInformation("OrderCancellationBackgroundService is working.");
-                await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
-
-                using (var scope = _serviceProvider.CreateScope())
+                try
                 {
-                    var orderRepository = scope.ServiceProvider.GetRequiredService<IRepository<Order>>();
-                    var orderService = scope.ServiceProvider.GetRequiredService<IOrderService>();
-                    var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-                    await CancelFailedPaymentOrders(orderRepository, orderService, mediator, stoppingToken);
+                    _logger.LogInformation("OrderCancellationBackgroundService is working.");
+                    await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
+
+                    using (var scope = _serviceProvider.CreateScope())
+                    {
+                        var orderRepository = scope.ServiceProvider.GetRequiredService<IRepository<Order>>();
+                        var orderService = scope.ServiceProvider.GetRequiredService<IOrderService>();
+                        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+                        await CancelFailedPaymentOrders(orderRepository, orderService, mediator, stoppingToken);
+                    }
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error occurred while canceling failed payment orders.");
                 }
             }
         }
@@ -48,7 +59,7 @@ namespace ECommerce.Module.Orders.Services
             var durationToCancel = DateTimeOffset.Now.AddMinutes(-5);
             var failedPaymentOrders = await orderRepository.Query().Where(x =>
                 (x.OrderStatus == OrderStatus.PendingPayment || x.OrderStatus == OrderStatus.PaymentFailed)
-                && x.LatestUpdatedOn < durationToCancel).ToListAsync();
+                && x.LatestUpdatedOn < durationToCancel).ToListAsync(stoppingToken);
 
             foreach (var order in failedPaymentOrders)
             {
